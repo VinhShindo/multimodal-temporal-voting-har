@@ -36,11 +36,15 @@ def build_model(arch: str = "ctrgcn_head", num_classes: int = 35, num_joints: in
                                   dropout=kw.get("dropout", 0.3))
     if arch == "ctrgcn":
         return CTRGCN(num_classes, num_joints, in_channels or 6,
-                      dropout=kw.get("dropout", 0.3))
+                      dropout=kw.get("dropout", 0.3),
+                      graph_edges=kw.get("graph_edges"),
+                      graph_center=kw.get("graph_center"))
     common = dict(dropout=kw.get("dropout", 0.4), depth=kw.get("tf_depth", 2),
                   heads=kw.get("tf_heads", 4), drop_path=kw.get("drop_path", 0.1),
                   part_drop=kw.get("part_drop", 0.1))
     if arch == "ctrgcn_head":
         return CTRGCNPart(num_classes, num_joints, in_channels or 11,
-                          target_len, **common)
+                          target_len, graph_edges=kw.get("graph_edges"),
+                          graph_center=kw.get("graph_center"),
+                          parts=kw.get("parts"), **common)
     raise ValueError(f"Unknown architecture: {arch}")

@@ -1,0 +1,3 @@
+Training rgb architectures in one process; log=/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_scene/fold_01/benchmark/rgb/x_scene_20261122_172928_162201/rgb_benchmark.train.log
+/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_scene/fold_01/benchmark/rgb/x_scene_20261122_172928_162201
+best=20261122_172933_bench_20261122_172928_162201_mc3_18 arch=mc3_18 acc=0.9059 macro_f1=0.9085

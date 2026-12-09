@@ -1,0 +1,14 @@
+# RGB benchmark (x_view)
+
+- Leakage audit: PASS; clip overlap = 0
+- Train/validation rows: 14139 / 3535
+- Completed runs: 1
+- Mode: train
+- Dataset loading: preloaded once and reused across architectures
+- Training epochs: 25
+- Best run: 20261123_151915_bench_20261123_151909_711400_mc3_18 (mc3_18)
+- Best validation accuracy / macro-F1: 0.8936 / 0.9027
+
+Full per-run results: `results.csv`.
+Split audit: `leakage_audit.json`.
+Charts: `metrics_comparison.png`, `performance_vs_cost.png`.

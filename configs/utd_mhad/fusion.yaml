@@ -1,0 +1,13 @@
+dataset: UTD-MHAD
+protocol: x_subject
+num_classes: 27
+
+modalities: [skeleton, imu, rgb]
+architectures:
+  skeleton: ctrgcn_head
+  imu: tcn
+  rgb: mc3_18
+weights:
+  skeleton: 0.3
+  imu: 0.4
+  rgb: 0.3

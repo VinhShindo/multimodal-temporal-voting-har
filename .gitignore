@@ -223,3 +223,15 @@ data/processed
 !data/raw/
 data/raw/*
 !data/raw/README.md
+
+data/CWV-HAR
+data/UTD-MHAD
+
+# Keep experiment outputs trackable, except model files.
+!outputs/**
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+# Other output files remain available to Git.

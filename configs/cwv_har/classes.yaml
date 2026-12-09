@@ -1,0 +1,23 @@
+classes:
+  0: standing
+  1: sitting
+  2: lying
+  3: walking
+  4: running
+  5: standing_up
+  6: sitting_down
+  7: jumping
+  8: turning
+  9: bending
+  10: waving_hand
+  11: clapping
+  12: pointing
+  13: drinking
+  14: using_phone
+  15: picking_up
+  16: carrying_object
+  17: checking_time
+  18: pocket_out
+  19: pushing
+
+num_classes: 20

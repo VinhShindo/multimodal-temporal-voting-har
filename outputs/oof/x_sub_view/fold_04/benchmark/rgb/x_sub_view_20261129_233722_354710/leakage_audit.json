@@ -1,0 +1,25 @@
+{
+  "modality": "rgb",
+  "split": "x_sub_view",
+  "train_rows": 17615,
+  "val_rows": 4404,
+  "clip_id_overlap": 0,
+  "train_unique_events": 7132,
+  "val_unique_events": 1784,
+  "physical_event_overlap": 0,
+  "audit_status": "PASS",
+  "generator_manifest_status": null,
+  "incomplete_manifests_override": false,
+  "excluded_imu_runs_without_explicit_split": 0,
+  "benchmark_mode": "train",
+  "dataset_load_strategy": "single_process_preload_once",
+  "max_samples_per_split": null,
+  "pretrained_weights": true,
+  "batch_size": 4,
+  "epochs": 25,
+  "requested_architectures": [
+    "mc3_18"
+  ],
+  "seed": 46,
+  "failed_architectures": []
+}

@@ -1,0 +1,2 @@
+run,result_type,architecture,stream,feature_set,split,seed,accuracy,f1_macro,f1_weighted,num_samples,parameters_m,best_epoch,train_seconds,run_dir,architecture_status,architecture_note,paper_reference
+20261124_110809_bench_20261124_110805_934434_tcn,single,tcn,,gravity_jerk,x_view,44,0.7818361303060217,0.7819883208115742,0.7831331081669732,1013,0.21,59,88.9,outputs/runs/imu/20261124_110809_bench_20261124_110805_934434_tcn,paper_family_adapted,Residual dilated TCN variant; exact channel/depth schedule is project-specific.,Bai et al. 2018

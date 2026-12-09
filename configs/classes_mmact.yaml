@@ -1,9 +1,9 @@
 # configs/classes_mmact.yaml
-# MMAct dataset mở rộng — 35 classes
-# 32 classes gốc từ Challenge 2021 + 3 classes mới từ dataset hdd2
+# MMAct Challenge 2021 label set — 35 classes
+# The local provenance note marks 3 labels as hdd2; all 35 are in Challenge 2021 GT.
 
 classes:
-  # ─── 32 classes gốc ───
+  # ─── 32 core Challenge labels ───
   0:  carrying
   1:  checking_time
   2:  closing
@@ -37,7 +37,7 @@ classes:
   30: walking
   31: waving_hand
 
-  # ─── 3 classes mở rộng từ hdd2 ───
+  # ─── 3 labels with local hdd2 provenance notes ───
   32: carrying_heavy
   33: carrying_light
   34: setting_down

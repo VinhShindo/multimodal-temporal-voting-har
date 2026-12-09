@@ -1,0 +1,177 @@
+======================================================================
+  SKELETON TRAINING — 20261123_203514_bench_20261123_203510_896955_ctrgcn_head
+======================================================================
+  Device:     cuda   AMP=True   seed=44
+  Arch:       ctrgcn_head   Stream: rich  (in_channels=11)
+  target_len: 64   Aug: light
+  Epochs:     80   Batch: 256
+  Optim:      adamw  lr=0.001  wd=0.0005  grad_clip=3.0  ema=0.999
+  Run dir:    outputs/runs/skeleton/20261123_203514_bench_20261123_203510_896955_ctrgcn_head
+
+[Data] Loading...
+[Skeleton] stream=rich aug=light train=17610 val=4402 | in_channels=11
+[Data] train=17610 val=4402
+[Model] ctrgcn_head  params=2.49M  in_ch=11
+
+──────────────────────────────────────────────────────────────────────
+  TRAINING
+──────────────────────────────────────────────────────────────────────
+
+[E00] lr=0.000667 | tr loss=2.8547 acc=0.2446 f1=0.2176 | va loss=2.4436 acc=0.3712 f1=0.3393 | 2m24s
+  ✓ Saved best (val_f1=0.3393)
+[E01] lr=0.001000 | tr loss=2.0801 acc=0.4555 f1=0.4394 | va loss=1.7856 acc=0.5586 f1=0.5547 | 1m1s
+  ✓ Saved best (val_f1=0.5547)
+[E02] lr=0.001000 | tr loss=1.6976 acc=0.5842 f1=0.5766 | va loss=1.5404 acc=0.6393 f1=0.6424 | 1m1s
+  ✓ Saved best (val_f1=0.6424)
+[E03] lr=0.001000 | tr loss=1.5247 acc=0.6473 f1=0.6438 | va loss=1.4325 acc=0.6790 f1=0.6782 | 59.0s
+  ✓ Saved best (val_f1=0.6782)
+[E04] lr=0.000998 | tr loss=1.4361 acc=0.6846 f1=0.6820 | va loss=1.3485 acc=0.7206 f1=0.7230 | 57.0s
+  ✓ Saved best (val_f1=0.7230)
+[E05] lr=0.000996 | tr loss=1.3685 acc=0.7146 f1=0.7120 | va loss=1.2619 acc=0.7569 f1=0.7578 | 59.8s
+  ✓ Saved best (val_f1=0.7578)
+[E06] lr=0.000993 | tr loss=1.3141 acc=0.7382 f1=0.7366 | va loss=1.2654 acc=0.7565 f1=0.7604 | 1m0s
+  ✓ Saved best (val_f1=0.7604)
+[E07] lr=0.000990 | tr loss=1.2581 acc=0.7628 f1=0.7619 | va loss=1.2087 acc=0.7765 f1=0.7809 | 1m0s
+  ✓ Saved best (val_f1=0.7809)
+[E08] lr=0.000985 | tr loss=1.2090 acc=0.7837 f1=0.7826 | va loss=1.1527 acc=0.8017 f1=0.8033 | 1m0s
+  ✓ Saved best (val_f1=0.8033)
+[E09] lr=0.000980 | tr loss=1.1745 acc=0.8000 f1=0.7965 | va loss=1.1258 acc=0.8119 f1=0.8125 | 59.7s
+  ✓ Saved best (val_f1=0.8125)
+[E10] lr=0.000974 | tr loss=1.1711 acc=0.7993 f1=0.7975 | va loss=1.1179 acc=0.8137 f1=0.8155 | 59.8s
+  ✓ Saved best (val_f1=0.8155)
+[E11] lr=0.000967 | tr loss=1.1277 acc=0.8185 f1=0.8178 | va loss=1.0863 acc=0.8326 f1=0.8340 | 1m0s
+  ✓ Saved best (val_f1=0.8340)
+[E12] lr=0.000959 | tr loss=1.0957 acc=0.8338 f1=0.8343 | va loss=1.0630 acc=0.8410 f1=0.8411 | 1m1s
+  ✓ Saved best (val_f1=0.8411)
+[E13] lr=0.000950 | tr loss=1.0980 acc=0.8272 f1=0.8273 | va loss=1.0493 acc=0.8503 f1=0.8506 | 1m1s
+  ✓ Saved best (val_f1=0.8506)
+[E14] lr=0.000941 | tr loss=1.0678 acc=0.8428 f1=0.8428 | va loss=1.0397 acc=0.8510 f1=0.8509 | 1m1s
+  ✓ Saved best (val_f1=0.8509)
+[E15] lr=0.000931 | tr loss=1.0560 acc=0.8496 f1=0.8493 | va loss=1.0243 acc=0.8580 f1=0.8579 | 1m1s
+  ✓ Saved best (val_f1=0.8579)
+[E16] lr=0.000921 | tr loss=1.0401 acc=0.8556 f1=0.8549 | va loss=1.0128 acc=0.8637 f1=0.8625 | 1m1s
+  ✓ Saved best (val_f1=0.8625)
+[E17] lr=0.000909 | tr loss=1.0273 acc=0.8595 f1=0.8603 | va loss=1.0015 acc=0.8698 f1=0.8694 | 1m0s
+  ✓ Saved best (val_f1=0.8694)
+[E18] lr=0.000897 | tr loss=1.0195 acc=0.8626 f1=0.8624 | va loss=0.9905 acc=0.8726 f1=0.8718 | 1m0s
+  ✓ Saved best (val_f1=0.8718)
+[E19] lr=0.000884 | tr loss=1.0070 acc=0.8698 f1=0.8705 | va loss=0.9816 acc=0.8769 f1=0.8764 | 1m0s
+  ✓ Saved best (val_f1=0.8764)
+[E20] lr=0.000871 | tr loss=0.9874 acc=0.8776 f1=0.8790 | va loss=0.9839 acc=0.8757 f1=0.8748 | 1m0s
+[E21] lr=0.000857 | tr loss=0.9834 acc=0.8788 f1=0.8789 | va loss=0.9765 acc=0.8776 f1=0.8757 | 1m0s
+[E22] lr=0.000843 | tr loss=0.9557 acc=0.8862 f1=0.8867 | va loss=0.9721 acc=0.8803 f1=0.8793 | 1m0s
+  ✓ Saved best (val_f1=0.8793)
+[E23] lr=0.000827 | tr loss=0.9708 acc=0.8832 f1=0.8828 | va loss=0.9705 acc=0.8791 f1=0.8778 | 56.4s
+[E24] lr=0.000812 | tr loss=0.9549 acc=0.8888 f1=0.8894 | va loss=0.9739 acc=0.8801 f1=0.8791 | 59.3s
+[E25] lr=0.000796 | tr loss=0.9474 acc=0.8926 f1=0.8923 | va loss=0.9682 acc=0.8832 f1=0.8823 | 1m2s
+  ✓ Saved best (val_f1=0.8823)
+[E26] lr=0.000779 | tr loss=0.9420 acc=0.8946 f1=0.8957 | va loss=0.9656 acc=0.8828 f1=0.8821 | 1m2s
+[E27] lr=0.000762 | tr loss=0.9276 acc=0.8994 f1=0.8993 | va loss=0.9604 acc=0.8851 f1=0.8845 | 1m3s
+  ✓ Saved best (val_f1=0.8845)
+[E28] lr=0.000744 | tr loss=0.9132 acc=0.9053 f1=0.9056 | va loss=0.9570 acc=0.8848 f1=0.8842 | 1m4s
+[E29] lr=0.000726 | tr loss=0.9109 acc=0.9094 f1=0.9100 | va loss=0.9526 acc=0.8898 f1=0.8900 | 1m2s
+  ✓ Saved best (val_f1=0.8900)
+[E30] lr=0.000708 | tr loss=0.9095 acc=0.9074 f1=0.9072 | va loss=0.9486 acc=0.8910 f1=0.8915 | 1m1s
+  ✓ Saved best (val_f1=0.8915)
+[E31] lr=0.000689 | tr loss=0.8968 acc=0.9111 f1=0.9116 | va loss=0.9504 acc=0.8878 f1=0.8884 | 1m1s
+[E32] lr=0.000670 | tr loss=0.9011 acc=0.9115 f1=0.9123 | va loss=0.9492 acc=0.8900 f1=0.8905 | 1m2s
+[E33] lr=0.000651 | tr loss=0.8936 acc=0.9135 f1=0.9141 | va loss=0.9473 acc=0.8914 f1=0.8910 | 1m3s
+[E34] lr=0.000631 | tr loss=0.8843 acc=0.9162 f1=0.9173 | va loss=0.9466 acc=0.8907 f1=0.8905 | 1m2s
+[E35] lr=0.000611 | tr loss=0.8853 acc=0.9150 f1=0.9161 | va loss=0.9444 acc=0.8885 f1=0.8875 | 1m1s
+[E36] lr=0.000591 | tr loss=0.8788 acc=0.9197 f1=0.9197 | va loss=0.9415 acc=0.8903 f1=0.8901 | 1m2s
+[E37] lr=0.000571 | tr loss=0.8778 acc=0.9219 f1=0.9224 | va loss=0.9427 acc=0.8907 f1=0.8907 | 1m3s
+[E38] lr=0.000551 | tr loss=0.8573 acc=0.9276 f1=0.9276 | va loss=0.9387 acc=0.8912 f1=0.8910 | 1m4s
+[E39] lr=0.000531 | tr loss=0.8576 acc=0.9278 f1=0.9282 | va loss=0.9357 acc=0.8916 f1=0.8908 | 1m2s
+[E40] lr=0.000510 | tr loss=0.8440 acc=0.9348 f1=0.9350 | va loss=0.9325 acc=0.8944 f1=0.8940 | 1m3s
+  ✓ Saved best (val_f1=0.8940)
+[E41] lr=0.000490 | tr loss=0.8571 acc=0.9294 f1=0.9303 | va loss=0.9316 acc=0.8964 f1=0.8959 | 1m3s
+  ✓ Saved best (val_f1=0.8959)
+[E42] lr=0.000469 | tr loss=0.8425 acc=0.9340 f1=0.9351 | va loss=0.9314 acc=0.8973 f1=0.8966 | 1m1s
+  ✓ Saved best (val_f1=0.8966)
+[E43] lr=0.000449 | tr loss=0.8355 acc=0.9370 f1=0.9372 | va loss=0.9346 acc=0.8962 f1=0.8949 | 57.1s
+[E44] lr=0.000429 | tr loss=0.8318 acc=0.9380 f1=0.9384 | va loss=0.9343 acc=0.8925 f1=0.8918 | 59.5s
+[E45] lr=0.000409 | tr loss=0.8312 acc=0.9400 f1=0.9407 | va loss=0.9347 acc=0.8953 f1=0.8945 | 1m0s
+[E46] lr=0.000389 | tr loss=0.8218 acc=0.9423 f1=0.9420 | va loss=0.9318 acc=0.8980 f1=0.8974 | 1m1s
+  ✓ Saved best (val_f1=0.8974)
+[E47] lr=0.000369 | tr loss=0.8159 acc=0.9450 f1=0.9450 | va loss=0.9300 acc=0.8980 f1=0.8970 | 1m0s
+[E48] lr=0.000349 | tr loss=0.8164 acc=0.9453 f1=0.9454 | va loss=0.9275 acc=0.9007 f1=0.9004 | 1m0s
+  ✓ Saved best (val_f1=0.9004)
+[E49] lr=0.000330 | tr loss=0.8214 acc=0.9443 f1=0.9448 | va loss=0.9307 acc=0.9005 f1=0.8999 | 1m0s
+[E50] lr=0.000311 | tr loss=0.8046 acc=0.9513 f1=0.9521 | va loss=0.9339 acc=0.8982 f1=0.8975 | 1m0s
+[E51] lr=0.000292 | tr loss=0.8066 acc=0.9474 f1=0.9482 | va loss=0.9335 acc=0.8980 f1=0.8971 | 1m0s
+[E52] lr=0.000274 | tr loss=0.8016 acc=0.9513 f1=0.9523 | va loss=0.9318 acc=0.9003 f1=0.8992 | 1m0s
+[E53] lr=0.000256 | tr loss=0.8006 acc=0.9517 f1=0.9523 | va loss=0.9318 acc=0.8998 f1=0.8988 | 1m0s
+[E54] lr=0.000238 | tr loss=0.8036 acc=0.9505 f1=0.9509 | va loss=0.9305 acc=0.8996 f1=0.8993 | 1m0s
+[E55] lr=0.000221 | tr loss=0.7917 acc=0.9548 f1=0.9552 | va loss=0.9288 acc=0.9010 f1=0.9006 | 1m0s
+  ✓ Saved best (val_f1=0.9006)
+[E56] lr=0.000204 | tr loss=0.7882 acc=0.9567 f1=0.9566 | va loss=0.9289 acc=0.9019 f1=0.9013 | 1m0s
+  ✓ Saved best (val_f1=0.9013)
+[E57] lr=0.000188 | tr loss=0.7857 acc=0.9588 f1=0.9597 | va loss=0.9299 acc=0.9007 f1=0.9001 | 60.0s
+[E58] lr=0.000173 | tr loss=0.7833 acc=0.9587 f1=0.9599 | va loss=0.9319 acc=0.9007 f1=0.9001 | 1m0s
+[E59] lr=0.000157 | tr loss=0.7842 acc=0.9594 f1=0.9603 | va loss=0.9316 acc=0.9021 f1=0.9011 | 60.0s
+[E60] lr=0.000143 | tr loss=0.7854 acc=0.9575 f1=0.9584 | va loss=0.9334 acc=0.9021 f1=0.9016 | 60.0s
+  ✓ Saved best (val_f1=0.9016)
+[E61] lr=0.000129 | tr loss=0.7789 acc=0.9606 f1=0.9609 | va loss=0.9330 acc=0.9023 f1=0.9018 | 59.3s
+  ✓ Saved best (val_f1=0.9018)
+[E62] lr=0.000116 | tr loss=0.7754 acc=0.9613 f1=0.9615 | va loss=0.9322 acc=0.9023 f1=0.9018 | 58.3s
+  ✓ Saved best (val_f1=0.9018)
+[E63] lr=0.000103 | tr loss=0.7698 acc=0.9655 f1=0.9662 | va loss=0.9342 acc=0.9010 f1=0.9000 | 1m0s
+[E64] lr=0.000091 | tr loss=0.7672 acc=0.9658 f1=0.9668 | va loss=0.9349 acc=0.9012 f1=0.9003 | 1m1s
+[E65] lr=0.000079 | tr loss=0.7707 acc=0.9626 f1=0.9634 | va loss=0.9360 acc=0.9012 f1=0.9009 | 1m0s
+[E66] lr=0.000069 | tr loss=0.7749 acc=0.9618 f1=0.9627 | va loss=0.9396 acc=0.8994 f1=0.8989 | 60.0s
+[E67] lr=0.000059 | tr loss=0.7693 acc=0.9644 f1=0.9647 | va loss=0.9412 acc=0.8987 f1=0.8984 | 1m0s
+[E68] lr=0.000050 | tr loss=0.7650 acc=0.9662 f1=0.9666 | va loss=0.9417 acc=0.8998 f1=0.8994 | 1m0s
+[E69] lr=0.000041 | tr loss=0.7688 acc=0.9643 f1=0.9653 | va loss=0.9418 acc=0.8991 f1=0.8993 | 1m1s
+[E70] lr=0.000033 | tr loss=0.7649 acc=0.9654 f1=0.9663 | va loss=0.9408 acc=0.8996 f1=0.8998 | 1m1s
+[E71] lr=0.000026 | tr loss=0.7628 acc=0.9654 f1=0.9662 | va loss=0.9405 acc=0.8989 f1=0.8991 | 1m1s
+[E72] lr=0.000020 | tr loss=0.7642 acc=0.9673 f1=0.9672 | va loss=0.9412 acc=0.8991 f1=0.8994 | 1m1s
+[E73] lr=0.000015 | tr loss=0.7603 acc=0.9672 f1=0.9677 | va loss=0.9436 acc=0.8985 f1=0.8988 | 1m0s
+[E74] lr=0.000010 | tr loss=0.7602 acc=0.9694 f1=0.9698 | va loss=0.9440 acc=0.8982 f1=0.8987 | 1m0s
+[E75] lr=0.000007 | tr loss=0.7645 acc=0.9678 f1=0.9685 | va loss=0.9457 acc=0.8982 f1=0.8986 | 59.4s
+[E76] lr=0.000004 | tr loss=0.7626 acc=0.9677 f1=0.9681 | va loss=0.9471 acc=0.8978 f1=0.8983 | 1m0s
+[E77] lr=0.000002 | tr loss=0.7553 acc=0.9696 f1=0.9702 | va loss=0.9490 acc=0.8975 f1=0.8984 | 1m0s
+[EarlyStopping] Dừng ở epoch 77
+
+✓ Training done. Best val F1 = 0.9018 (epoch 62)  | mean val F1 của 5 epoch cuối = 0.8986
+
+──────────────────────────────────────────────────────────────────────
+  FULL EVALUATION
+──────────────────────────────────────────────────────────────────────
+  Loaded best from epoch 62 (f1=0.9018)
+  Collecting val predictions (TTA=False)...
+  Collecting train predictions...
+  Val:   acc=0.9023  F1_macro=0.9018
+  Train: acc=0.9718  F1_macro=0.9728
+
+======================================================================
+  SUMMARY
+======================================================================
+  Arch / stream:       ctrgcn_head / rich
+  Best val F1 (macro): 0.9018  @ epoch 62
+  Mean val F1 last 5:  0.8986   (dùng số này để so ablation)
+  Final val accuracy:  0.9023
+  Final val F1 macro:  0.9018
+  Run dir:             outputs/runs/skeleton/20261123_203514_bench_20261123_203510_896955_ctrgcn_head
+
+  Files:
+    · best.pt
+    · classification_report.txt
+    · config.yaml
+    · confusion_matrix.csv
+    · confusion_matrix.npy
+    · confusion_matrix.png
+    · confusion_matrix_normalized.png
+    · history.csv
+    · log.txt
+    · metrics.json
+    · per_class_f1.csv
+    · train/classification_report.txt
+    · train/confusion_matrix.csv
+    · train/confusion_matrix.npy
+    · train/confusion_matrix.png
+    · train/per_class_f1.csv
+    · train_clip_ids.npy
+    · train_labels.npy
+    · train_probs.npy
+    · val_labels.npy
+    · val_probs.npy

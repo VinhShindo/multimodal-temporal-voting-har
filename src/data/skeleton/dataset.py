@@ -1,8 +1,9 @@
-"""MMAct skeleton dataset.
+"""Manifest-driven skeleton dataset.
 
 Stream (chọn bằng `stream`):
   joint(2) | joint_bone(4) | joint_bone_motion(6)      ← như cũ (baseline)
   rich(11) = joint(2)+bone(2)+motion(2)+bone_motion(2)+angle(cos,sin)(2)+conf(1)
+  joint_bone_motion_3d(9) = XYZ joint + XYZ bone + XYZ motion
 
 Dữ liệu NPY đã normalize bởi SkeletonProcessor — KHÔNG normalize lại ở đây.
 """
@@ -12,14 +13,17 @@ from torch.utils.data import Dataset
 import pandas as pd
 import yaml
 
-from src.data.skeleton.transforms import train_transform, val_transform
+from src.data.skeleton.transforms import (
+    train_transform, train_transform_3d, val_transform,
+)
+from src.data.skeleton.utd_mhad import UTD_PARENTS
 from src.common.manifest_paths import resolve_train_val_manifests
 
 
 COCO_PARENT = [-1, 0, 0, 1, 2, 0, 0, 5, 6, 7, 8, 5, 6, 11, 12, 13, 14]
 
 IN_CHANNELS = {"joint": 2, "joint_bone": 4, "joint_bone_motion": 6,
-               "rich": 11}
+               "rich": 11, "joint_bone_motion_3d": 9}
 
 
 def _parent_arrays(parent):
@@ -31,9 +35,10 @@ def _parent_arrays(parent):
 _COCO_P = _parent_arrays(COCO_PARENT)
 
 
-def compute_bone(x: np.ndarray) -> np.ndarray:
-    """x: (T, V, 2) → (T, V, 2) = joint - parent_joint (gốc = 0)."""
-    idx, has = _COCO_P
+def compute_bone(x: np.ndarray, parents=None) -> np.ndarray:
+    """Compute joint-to-parent vectors; root joints have zero bone vectors."""
+    idx, has = (_COCO_P if parents is None
+                else _parent_arrays(parents))
     bone = x - x[:, idx]
     bone[:, ~has] = 0.0
     return bone
@@ -62,13 +67,27 @@ def rich_features(kps: np.ndarray, step: float, speed_aware: bool = True) -> np.
 
 
 def make_features(kps: np.ndarray, step: float, stream: str,
-                  speed_aware: bool = True) -> np.ndarray:
-    """Trả về (C, T, 17)."""
+                  speed_aware: bool = True,
+                  parents=None) -> np.ndarray:
+    """Return skeleton features in (C, T, V) order."""
+    if stream == "joint_bone_motion_3d":
+        parents = UTD_PARENTS if parents is None else parents
+        if len(parents) != kps.shape[1]:
+            raise ValueError(
+                f"Expected {kps.shape[1]} parents for the skeleton layout, "
+                f"got {len(parents)}"
+            )
+        joint = kps[:, :, :3].astype(np.float32)
+        bone = compute_bone(joint, parents)
+        motion = compute_motion(joint, step if speed_aware else 1.0)
+        feat = np.concatenate([joint, bone, motion], axis=-1)
+        return np.ascontiguousarray(feat.transpose(2, 0, 1))
+
     if stream in ("joint", "joint_bone", "joint_bone_motion"):
         joint = kps[:, :, :2].astype(np.float32)
         parts = [joint]
         if "bone" in stream:
-            parts.append(compute_bone(joint))
+            parts.append(compute_bone(joint, parents))
         if "motion" in stream:
             parts.append(compute_motion(joint, step if speed_aware else 1.0))
         feat = np.concatenate(parts, axis=-1)                       # (T, 17, C)
@@ -104,6 +123,20 @@ class SkeletonDataset(Dataset):
 
         self.target_len = self.cfg["sequence"]["target_len"]
         self.num_joints = self.cfg["layout"]["num_joints"]
+        self.parents = self.cfg["layout"].get("parents")
+        self.spatial_mode = self.cfg["layout"].get("spatial_mode", "xy_conf")
+        if self.spatial_mode not in {"xy_conf", "xyz"}:
+            raise ValueError(f"Unsupported skeleton spatial mode: {self.spatial_mode}")
+        if (self.spatial_mode == "xyz") != (stream == "joint_bone_motion_3d"):
+            raise ValueError(
+                f"Stream {stream!r} is incompatible with spatial mode "
+                f"{self.spatial_mode!r}"
+            )
+        if self.parents is not None and len(self.parents) != self.num_joints:
+            raise ValueError(
+                f"Expected {self.num_joints} skeleton parents, got "
+                f"{len(self.parents)}"
+            )
         self.augment = augment
         self.stream = stream
         self.aug_level = aug_level
@@ -127,11 +160,17 @@ class SkeletonDataset(Dataset):
         kps = self._cache[idx] if self._cache is not None else self._load(self.paths[idx])
 
         if self.augment:
-            kps, step = train_transform(kps, self.target_len, self.aug_level)
+            if self.spatial_mode == "xyz":
+                kps, step = train_transform_3d(
+                    kps, self.target_len, self.aug_level)
+            else:
+                kps, step = train_transform(
+                    kps, self.target_len, self.aug_level)
         else:
             kps, step = val_transform(kps, self.target_len)
 
-        feat = make_features(kps, step, self.stream, self.speed_aware_motion)   # (C, T, 17)
+        feat = make_features(
+            kps, step, self.stream, self.speed_aware_motion, self.parents)
         return torch.from_numpy(feat).float(), int(self.labels[idx])
 
 

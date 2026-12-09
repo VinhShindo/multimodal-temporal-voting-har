@@ -29,7 +29,7 @@ import yaml
 from tqdm import tqdm
 
 from src.common.run_logger import RunLogger, Timer, load_class_names
-from src.common.manifest_paths import MM_ACT_PROTOCOLS
+from src.common.manifest_paths import SUPPORTED_PROTOCOLS
 from src.data.skeleton.dataset import build_loaders, IN_CHANNELS
 from src.models.skeleton import BarlowTwinsSkeleton, build_model
 from src.evaluation.isolated_eval import full_evaluation
@@ -185,7 +185,7 @@ def main():
     ap.add_argument("--classes-cfg", default="configs/classes_mmact.yaml")
     ap.add_argument("--manifest-dir", default=None,
                     help="Override paths.manifest_dir from the data config")
-    ap.add_argument("--protocol", choices=MM_ACT_PROTOCOLS, default=None)
+    ap.add_argument("--protocol", choices=SUPPORTED_PROTOCOLS, default=None)
     ap.add_argument("--device",
                     default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--arch", default=None, choices=[
@@ -219,6 +219,8 @@ def main():
         dcfg = yaml.safe_load(f)
     protocol = args.protocol or dcfg["paths"].get("protocol", "x_view")
     cfg["protocol"] = protocol
+    cfg["data_cfg"] = str(Path(args.data_cfg).resolve())
+    cfg["classes_cfg"] = str(Path(args.classes_cfg).resolve())
     tcfg, mcfg = cfg["train"], cfg["model"]
 
     # CLI override
@@ -283,6 +285,9 @@ def main():
         drop_path=mcfg.get("drop_path", 0.1),
         tf_depth=mcfg.get("tf_depth", 2),
         tf_heads=mcfg.get("tf_heads", 4),
+        graph_edges=mcfg.get("graph_edges"),
+        graph_center=mcfg.get("graph_center"),
+        parts=mcfg.get("parts"),
     ).to(args.device)
     n_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
     run.info(f"[Model] {arch}  params={n_params / 1e6:.2f}M  in_ch={in_ch}")

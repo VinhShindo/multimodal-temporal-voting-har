@@ -1,0 +1,25 @@
+dataset: UTD-MHAD
+modality: imu
+
+paths:
+  manifest_dir: data/UTD-MHAD/derived/manifests
+  protocol: x_subject
+  train_manifest: train.csv
+  val_manifest: val.csv
+
+sensor:
+  sampling_rate: 50
+  channels: [acc_x, acc_y, acc_z, gyro_x, gyro_y, gyro_z]
+
+window:
+  size: 256
+  step: 64
+  eval_crops: 3
+
+normalize:
+  method: zscore
+  stats_from: train
+
+augmentation:
+  scale_range: [0.95, 1.05]
+  gaussian_noise_std: 0.015

@@ -46,6 +46,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--num-workers", type=int, default=8)
     parser.add_argument("--folds", type=int, default=5)
     parser.add_argument(
+        "--modalities",
+        nargs="+",
+        choices=MODALITIES,
+        default=None,
+        help="For --stage oof, generate only these modalities; default is all.",
+    )
+    parser.add_argument(
         "--rgb-epochs",
         type=int,
         default=None,
@@ -166,6 +173,16 @@ def main() -> None:
         raise ValueError("--num-workers cannot be negative")
     if args.rgb_epochs is not None and args.rgb_epochs < 1:
         raise ValueError("--rgb-epochs must be positive")
+    if args.modalities and len(set(args.modalities)) != len(args.modalities):
+        raise ValueError("--modalities cannot contain duplicates")
+    if args.modalities and args.stage != "oof":
+        raise ValueError("--modalities can only be used with --stage oof")
+    requested_modalities = (
+        MODALITIES
+        if args.modalities is None
+        else tuple(modality for modality in MODALITIES
+                   if modality in args.modalities)
+    )
 
     config_path = resolve_path(args.config)
     with config_path.open(encoding="utf-8") as stream:
@@ -256,6 +273,10 @@ def main() -> None:
                 "--folds", str(args.folds),
                 "--num-workers", str(args.num_workers),
             ]
+            if args.modalities is not None:
+                command += ["--modalities", *requested_modalities]
+            if args.force_oof:
+                command.append("--force")
             if args.rgb_epochs is not None:
                 command += ["--rgb-epochs", str(args.rgb_epochs)]
             for modality in MODALITIES:

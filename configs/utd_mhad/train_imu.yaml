@@ -1,0 +1,24 @@
+dataset: UTD-MHAD
+modality: imu
+protocol: x_subject
+seed: 42
+
+model:
+  name: imu_tcn
+  arch: tcn
+  in_channels: 6
+  num_classes: 27
+
+feature_set: raw
+
+train:
+  epochs: 100
+  batch_size: 128
+  num_workers: 8
+  amp: true
+  lr: 0.001
+  weight_decay: 0.0001
+  warmup_epochs: 3
+  early_stop_patience: 12
+
+output_dir: outputs/checkpoints/utd_mhad_imu

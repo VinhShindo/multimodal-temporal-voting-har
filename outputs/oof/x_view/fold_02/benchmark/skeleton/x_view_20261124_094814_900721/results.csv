@@ -1,0 +1,2 @@
+run,result_type,architecture,stream,feature_set,split,seed,accuracy,f1_macro,f1_weighted,num_samples,parameters_m,best_epoch,train_seconds,run_dir,architecture_status,architecture_note,paper_reference
+20261124_094843_bench_20261124_094814_900721_ctrgcn_head,single,ctrgcn_head,rich,raw,x_view,,0.9077793493635078,0.9090842891635399,0.9097906423357381,3535,2.49,69,4574.6,outputs/runs/skeleton/20261124_094843_bench_20261124_094814_900721_ctrgcn_head,custom_ablation,CTR-GCN plus project-specific part-token Transformer head.,Liu et al. 2021 (backbone only)

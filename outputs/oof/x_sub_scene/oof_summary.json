@@ -1,0 +1,176 @@
+{
+  "manifest_dir": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/data/processed/MMAct/manifests/protocols/x_sub_scene",
+  "train_manifest": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/data/processed/MMAct/manifests/protocols/x_sub_scene/alignment/train.csv",
+  "folds": 5,
+  "seed": 42,
+  "architectures": {
+    "skeleton": "ctrgcn_head",
+    "imu": "tcn",
+    "rgb": "mc3_18"
+  },
+  "fold_records": [
+    {
+      "fold": 0,
+      "train_rows": 17623,
+      "val_rows": 4406,
+      "run_dirs": {
+        "skeleton": "outputs/runs/skeleton/20261125_222749_bench_20261125_222745_474658_ctrgcn_head",
+        "imu": "outputs/runs/imu/20261126_093034_bench_20261126_093030_887769_tcn",
+        "rgb": "outputs/runs/rgb/20261127_102216_bench_20261127_102204_625049_mc3_18"
+      }
+    },
+    {
+      "fold": 1,
+      "train_rows": 17623,
+      "val_rows": 4406,
+      "run_dirs": {
+        "skeleton": "outputs/runs/skeleton/20261126_005339_bench_20261126_005335_241037_ctrgcn_head",
+        "imu": "outputs/runs/imu/20261126_093234_bench_20261126_093230_951513_tcn",
+        "rgb": "outputs/runs/rgb/20261127_161307_bench_20261127_161246_397410_mc3_18"
+      }
+    },
+    {
+      "fold": 2,
+      "train_rows": 17623,
+      "val_rows": 4406,
+      "run_dirs": {
+        "skeleton": "outputs/runs/skeleton/20261126_023205_bench_20261126_023201_661149_ctrgcn_head",
+        "imu": "outputs/runs/imu/20261126_093522_bench_20261126_093519_592355_tcn",
+        "rgb": "outputs/runs/rgb/20261127_222117_bench_20261127_222018_606081_mc3_18"
+      }
+    },
+    {
+      "fold": 3,
+      "train_rows": 17621,
+      "val_rows": 4408,
+      "run_dirs": {
+        "skeleton": "outputs/runs/skeleton/20261126_052226_bench_20261126_052223_248443_ctrgcn_head",
+        "imu": "outputs/runs/imu/20261126_093813_bench_20261126_093809_702688_tcn",
+        "rgb": "outputs/runs/rgb/20261128_053336_bench_20261128_053326_001212_mc3_18"
+      }
+    },
+    {
+      "fold": 4,
+      "train_rows": 17626,
+      "val_rows": 4403,
+      "run_dirs": {
+        "skeleton": "outputs/runs/skeleton/20261126_073908_bench_20261126_073905_139850_ctrgcn_head",
+        "imu": "outputs/runs/imu/20261126_094039_bench_20261126_094035_493048_tcn",
+        "rgb": "outputs/runs/rgb/20261128_102855_bench_20261128_102849_351497_mc3_18"
+      }
+    }
+  ],
+  "modalities": {
+    "skeleton": {
+      "run_dir": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261115_033735_bench_20261115_022405_088435_ctrgcn_head",
+      "samples": 22029,
+      "classes": 35,
+      "folds": [
+        {
+          "fold": 0,
+          "samples": 4406
+        },
+        {
+          "fold": 1,
+          "samples": 4406
+        },
+        {
+          "fold": 2,
+          "samples": 4406
+        },
+        {
+          "fold": 3,
+          "samples": 4408
+        },
+        {
+          "fold": 4,
+          "samples": 4403
+        }
+      ],
+      "files": [
+        "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261115_033735_bench_20261115_022405_088435_ctrgcn_head/oof_train_probs.npy",
+        "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261115_033735_bench_20261115_022405_088435_ctrgcn_head/oof_train_labels.npy",
+        "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261115_033735_bench_20261115_022405_088435_ctrgcn_head/oof_train_clip_ids.npy"
+      ],
+      "aggregated_files": [
+        "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/aggregated/skeleton/oof_train_probs.npy",
+        "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/aggregated/skeleton/oof_train_labels.npy",
+        "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/aggregated/skeleton/oof_train_clip_ids.npy"
+      ]
+    },
+    "imu": {
+      "run_dir": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261114_183854_bench_20261114_182912_045206_tcn",
+      "samples": 6895,
+      "classes": 35,
+      "folds": [
+        {
+          "fold": 0,
+          "samples": 1389
+        },
+        {
+          "fold": 1,
+          "samples": 1385
+        },
+        {
+          "fold": 2,
+          "samples": 1369
+        },
+        {
+          "fold": 3,
+          "samples": 1370
+        },
+        {
+          "fold": 4,
+          "samples": 1382
+        }
+      ],
+      "files": [
+        "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261114_183854_bench_20261114_182912_045206_tcn/oof_train_probs.npy",
+        "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261114_183854_bench_20261114_182912_045206_tcn/oof_train_labels.npy",
+        "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261114_183854_bench_20261114_182912_045206_tcn/oof_train_clip_ids.npy"
+      ],
+      "aggregated_files": [
+        "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/aggregated/imu/oof_train_probs.npy",
+        "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/aggregated/imu/oof_train_labels.npy",
+        "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/aggregated/imu/oof_train_clip_ids.npy"
+      ]
+    },
+    "rgb": {
+      "run_dir": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/rgb/20261122_021026_bench_20261122_021013_989324_mc3_18_resume_from_e10",
+      "samples": 22029,
+      "classes": 35,
+      "folds": [
+        {
+          "fold": 0,
+          "samples": 4406
+        },
+        {
+          "fold": 1,
+          "samples": 4406
+        },
+        {
+          "fold": 2,
+          "samples": 4406
+        },
+        {
+          "fold": 3,
+          "samples": 4408
+        },
+        {
+          "fold": 4,
+          "samples": 4403
+        }
+      ],
+      "files": [
+        "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/rgb/20261122_021026_bench_20261122_021013_989324_mc3_18_resume_from_e10/oof_train_probs.npy",
+        "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/rgb/20261122_021026_bench_20261122_021013_989324_mc3_18_resume_from_e10/oof_train_labels.npy",
+        "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/rgb/20261122_021026_bench_20261122_021013_989324_mc3_18_resume_from_e10/oof_train_clip_ids.npy"
+      ],
+      "aggregated_files": [
+        "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/aggregated/rgb/oof_train_probs.npy",
+        "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/aggregated/rgb/oof_train_labels.npy",
+        "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/aggregated/rgb/oof_train_clip_ids.npy"
+      ]
+    }
+  }
+}

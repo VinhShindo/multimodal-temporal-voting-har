@@ -1,0 +1,30 @@
+dataset: UTD-MHAD
+num_classes: 27
+classes:
+  0: action_01
+  1: action_02
+  2: action_03
+  3: action_04
+  4: action_05
+  5: action_06
+  6: action_07
+  7: action_08
+  8: action_09
+  9: action_10
+  10: action_11
+  11: action_12
+  12: action_13
+  13: action_14
+  14: action_15
+  15: action_16
+  16: action_17
+  17: action_18
+  18: action_19
+  19: action_20
+  20: action_21
+  21: action_22
+  22: action_23
+  23: action_24
+  24: action_25
+  25: action_26
+  26: action_27

@@ -1,0 +1,25 @@
+dataset: CWV-HAR
+modality: imu
+
+paths:
+  manifest_dir: data/CWV-HAR/manifests
+  protocol: x_view
+  train_manifest: train.csv
+  val_manifest: val.csv
+
+sensor:
+  sampling_rate: 50
+  channels: [ax, ay, az]
+
+window:
+  size: 250
+  step: 50
+  eval_crops: 3
+
+normalize:
+  method: zscore
+  stats_from: train
+
+augmentation:
+  scale_range: [0.95, 1.05]
+  gaussian_noise_std: 0.015

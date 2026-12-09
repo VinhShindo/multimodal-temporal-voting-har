@@ -1,0 +1,73 @@
+nohup: ignoring input
+WARNING: x_sub_scene will run with manifest audit status INCOMPLETE by explicit request.
+
+===== x_sub_scene =====
+skeleton: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261115_033735_bench_20261115_022405_088435_ctrgcn_head
+imu: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261114_183854_bench_20261114_182912_045206_tcn
+rgb: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/rgb/20261122_021026_bench_20261122_021013_989324_mc3_18_resume_from_e10
+
+$ /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/.venv/bin/python scripts/15_generate_oof_predictions.py --protocol x_sub_scene --manifest-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/data/processed/MMAct/manifests/protocols/x_sub_scene --output-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene --folds 5 --num-workers 8 --modalities rgb --rgb-epochs 25 --skeleton-run-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261115_033735_bench_20261115_022405_088435_ctrgcn_head --imu-run-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261114_183854_bench_20261114_182912_045206_tcn --rgb-run-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/rgb/20261122_021026_bench_20261122_021013_989324_mc3_18_resume_from_e10 --allow-incomplete-audit
+WARNING: proceeding with manifest audit status=INCOMPLETE by explicit request
+
+$ /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/.venv/bin/python scripts/13_benchmark_models.py --modality rgb --mode train --protocol x_sub_scene --architectures mc3_18 --manifest-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/fold_00/manifests/x_sub_scene/rgb --run-root outputs/runs --output-root /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/fold_00/benchmark --seed 42 --num-workers 8 --oof-fold --batch-size 4 --epochs 25
+
+$ /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/.venv/bin/python scripts/13_benchmark_models.py --modality rgb --mode train --protocol x_sub_scene --architectures mc3_18 --manifest-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/fold_01/manifests/x_sub_scene/rgb --run-root outputs/runs --output-root /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/fold_01/benchmark --seed 43 --num-workers 8 --oof-fold --batch-size 4 --epochs 25
+
+$ /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/.venv/bin/python scripts/13_benchmark_models.py --modality rgb --mode train --protocol x_sub_scene --architectures mc3_18 --manifest-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/fold_02/manifests/x_sub_scene/rgb --run-root outputs/runs --output-root /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/fold_02/benchmark --seed 44 --num-workers 8 --oof-fold --batch-size 4 --epochs 25
+
+$ /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/.venv/bin/python scripts/13_benchmark_models.py --modality rgb --mode train --protocol x_sub_scene --architectures mc3_18 --manifest-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/fold_03/manifests/x_sub_scene/rgb --run-root outputs/runs --output-root /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/fold_03/benchmark --seed 45 --num-workers 8 --oof-fold --batch-size 4 --epochs 25
+
+$ /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/.venv/bin/python scripts/13_benchmark_models.py --modality rgb --mode train --protocol x_sub_scene --architectures mc3_18 --manifest-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/fold_04/manifests/x_sub_scene/rgb --run-root outputs/runs --output-root /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/fold_04/benchmark --seed 46 --num-workers 8 --oof-fold --batch-size 4 --epochs 25
+
+OOF complete: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_scene/oof_summary.json
+  skeleton: 22029 samples -> /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261115_033735_bench_20261115_022405_088435_ctrgcn_head/oof_train_probs.npy
+  imu: 6895 samples -> /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261114_183854_bench_20261114_182912_045206_tcn/oof_train_probs.npy
+  rgb: 22029 samples -> /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/rgb/20261122_021026_bench_20261122_021013_989324_mc3_18_resume_from_e10/oof_train_probs.npy
+WARNING: x_sub_view will run with manifest audit status INCOMPLETE by explicit request.
+
+===== x_sub_view =====
+skeleton: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261115_055128_bench_20261115_042728_905333_ctrgcn_head
+imu: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261114_190242_bench_20261114_185410_473298_tcn
+rgb: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/rgb/20261122_054849_bench_20261122_054840_429977_mc3_18_resume_from_e9
+
+$ /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/.venv/bin/python scripts/15_generate_oof_predictions.py --protocol x_sub_view --manifest-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/data/processed/MMAct/manifests/protocols/x_sub_view --output-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_view --folds 5 --num-workers 8 --modalities rgb --rgb-epochs 25 --skeleton-run-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261115_055128_bench_20261115_042728_905333_ctrgcn_head --imu-run-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261114_190242_bench_20261114_185410_473298_tcn --rgb-run-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/rgb/20261122_054849_bench_20261122_054840_429977_mc3_18_resume_from_e9 --allow-incomplete-audit
+WARNING: proceeding with manifest audit status=INCOMPLETE by explicit request
+
+$ /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/.venv/bin/python scripts/13_benchmark_models.py --modality rgb --mode train --protocol x_sub_view --architectures mc3_18 --manifest-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_view/fold_00/manifests/x_sub_view/rgb --run-root outputs/runs --output-root /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_view/fold_00/benchmark --seed 42 --num-workers 8 --oof-fold --batch-size 4 --epochs 25
+
+$ /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/.venv/bin/python scripts/13_benchmark_models.py --modality rgb --mode train --protocol x_sub_view --architectures mc3_18 --manifest-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_view/fold_01/manifests/x_sub_view/rgb --run-root outputs/runs --output-root /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_view/fold_01/benchmark --seed 43 --num-workers 8 --oof-fold --batch-size 4 --epochs 25
+
+$ /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/.venv/bin/python scripts/13_benchmark_models.py --modality rgb --mode train --protocol x_sub_view --architectures mc3_18 --manifest-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_view/fold_02/manifests/x_sub_view/rgb --run-root outputs/runs --output-root /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_view/fold_02/benchmark --seed 44 --num-workers 8 --oof-fold --batch-size 4 --epochs 25
+
+$ /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/.venv/bin/python scripts/13_benchmark_models.py --modality rgb --mode train --protocol x_sub_view --architectures mc3_18 --manifest-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_view/fold_03/manifests/x_sub_view/rgb --run-root outputs/runs --output-root /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_view/fold_03/benchmark --seed 45 --num-workers 8 --oof-fold --batch-size 4 --epochs 25
+
+$ /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/.venv/bin/python scripts/13_benchmark_models.py --modality rgb --mode train --protocol x_sub_view --architectures mc3_18 --manifest-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_view/fold_04/manifests/x_sub_view/rgb --run-root outputs/runs --output-root /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_view/fold_04/benchmark --seed 46 --num-workers 8 --oof-fold --batch-size 4 --epochs 25
+
+OOF complete: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_sub_view/oof_summary.json
+  skeleton: 22019 samples -> /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261115_055128_bench_20261115_042728_905333_ctrgcn_head/oof_train_probs.npy
+  imu: 4164 samples -> /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261114_190242_bench_20261114_185410_473298_tcn/oof_train_probs.npy
+  rgb: 22019 samples -> /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/rgb/20261122_054849_bench_20261122_054840_429977_mc3_18_resume_from_e9/oof_train_probs.npy
+WARNING: x_session_view will run with manifest audit status INCOMPLETE by explicit request.
+
+===== x_session_view =====
+skeleton: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261115_103604_bench_20261115_090604_123972_ctrgcn_head
+imu: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261114_195345_bench_20261114_194517_843340_tcn
+rgb: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/rgb/20261122_100856_bench_20261122_100848_973117_mc3_18_resume_from_e10
+
+$ /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/.venv/bin/python scripts/15_generate_oof_predictions.py --protocol x_session_view --manifest-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/data/processed/MMAct/manifests/protocols/x_session_view --output-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_session_view --folds 5 --num-workers 8 --modalities rgb --rgb-epochs 25 --skeleton-run-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261115_103604_bench_20261115_090604_123972_ctrgcn_head --imu-run-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261114_195345_bench_20261114_194517_843340_tcn --rgb-run-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/rgb/20261122_100856_bench_20261122_100848_973117_mc3_18_resume_from_e10 --allow-incomplete-audit
+WARNING: proceeding with manifest audit status=INCOMPLETE by explicit request
+
+$ /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/.venv/bin/python scripts/13_benchmark_models.py --modality rgb --mode train --protocol x_session_view --architectures mc3_18 --manifest-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_session_view/fold_00/manifests/x_session_view/rgb --run-root outputs/runs --output-root /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_session_view/fold_00/benchmark --seed 42 --num-workers 8 --oof-fold --batch-size 4 --epochs 25
+
+$ /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/.venv/bin/python scripts/13_benchmark_models.py --modality rgb --mode train --protocol x_session_view --architectures mc3_18 --manifest-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_session_view/fold_01/manifests/x_session_view/rgb --run-root outputs/runs --output-root /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_session_view/fold_01/benchmark --seed 43 --num-workers 8 --oof-fold --batch-size 4 --epochs 25
+
+$ /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/.venv/bin/python scripts/13_benchmark_models.py --modality rgb --mode train --protocol x_session_view --architectures mc3_18 --manifest-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_session_view/fold_02/manifests/x_session_view/rgb --run-root outputs/runs --output-root /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_session_view/fold_02/benchmark --seed 44 --num-workers 8 --oof-fold --batch-size 4 --epochs 25
+
+$ /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/.venv/bin/python scripts/13_benchmark_models.py --modality rgb --mode train --protocol x_session_view --architectures mc3_18 --manifest-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_session_view/fold_03/manifests/x_session_view/rgb --run-root outputs/runs --output-root /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_session_view/fold_03/benchmark --seed 45 --num-workers 8 --oof-fold --batch-size 4 --epochs 25
+
+$ /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/.venv/bin/python scripts/13_benchmark_models.py --modality rgb --mode train --protocol x_session_view --architectures mc3_18 --manifest-dir /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_session_view/fold_04/manifests/x_session_view/rgb --run-root outputs/runs --output-root /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_session_view/fold_04/benchmark --seed 46 --num-workers 8 --oof-fold --batch-size 4 --epochs 25
+
+OOF complete: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_session_view/oof_summary.json
+  skeleton: 22015 samples -> /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261115_103604_bench_20261115_090604_123972_ctrgcn_head/oof_train_probs.npy
+  imu: 4549 samples -> /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261114_195345_bench_20261114_194517_843340_tcn/oof_train_probs.npy
+  rgb: 22015 samples -> /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/rgb/20261122_100856_bench_20261122_100848_973117_mc3_18_resume_from_e10/oof_train_probs.npy

@@ -1,0 +1,20 @@
+{
+  "modality": "skeleton",
+  "split": "x_view",
+  "train_rows": 14139,
+  "val_rows": 3535,
+  "clip_id_overlap": 0,
+  "train_unique_events": 7153,
+  "val_unique_events": 1789,
+  "physical_event_overlap": 0,
+  "audit_status": "PASS",
+  "generator_manifest_status": null,
+  "incomplete_manifests_override": false,
+  "excluded_imu_runs_without_explicit_split": 0,
+  "benchmark_mode": "train",
+  "requested_architectures": [
+    "ctrgcn_head"
+  ],
+  "seed": 45,
+  "failed_architectures": []
+}

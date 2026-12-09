@@ -1,4 +1,4 @@
-"""Resolve modality-specific MMAct train/val manifests."""
+"""Resolve modality-specific train/val manifests."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -10,6 +10,10 @@ MM_ACT_PROTOCOLS = (
     "x_scene", "x_view", "x_sub_scene", "x_sub_view",
     "x_session_scene", "x_session_view",
 )
+UTD_MHAD_PROTOCOLS = (
+    "x_subject",
+)
+SUPPORTED_PROTOCOLS = (*MM_ACT_PROTOCOLS, *UTD_MHAD_PROTOCOLS)
 
 
 def load_data_config(config_path: str | Path) -> dict:
@@ -29,8 +33,16 @@ def resolve_manifest_path(
     cfg = load_data_config(config_path)
     paths = cfg.get("paths", {}) or {}
     selected_protocol = protocol or paths.get("protocol", "x_view")
-    if selected_protocol not in MM_ACT_PROTOCOLS:
-        raise ValueError(f"Unsupported MMAct protocol: {selected_protocol}")
+    if selected_protocol not in SUPPORTED_PROTOCOLS:
+        raise ValueError(f"Unsupported protocol: {selected_protocol}")
+    if (
+        str(cfg.get("dataset", "")).casefold() == "utd-mhad"
+        and selected_protocol not in UTD_MHAD_PROTOCOLS
+    ):
+        raise ValueError(
+            f"Unsupported UTD-MHAD protocol: {selected_protocol}; "
+            f"available={UTD_MHAD_PROTOCOLS}"
+        )
     modality = cfg.get("modality")
     if not modality:
         raise ValueError(f"{config_path} must define a modality")

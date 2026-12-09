@@ -1,0 +1,41 @@
+                     precision    recall  f1-score   support
+
+           carrying     0.3908    0.6375    0.4846       160
+      checking_time     0.8671    0.7750    0.8185       160
+            closing     0.9216    0.8812    0.9010       160
+          crouching     0.9603    0.7562    0.8462       160
+           drinking     0.8523    0.9494    0.8982        79
+           entering     0.9933    0.9313    0.9613       160
+            exiting     0.8163    1.0000    0.8989       160
+               fall     0.9412    0.9000    0.9201       160
+            jumping     0.8506    0.8187    0.8344       160
+            kicking     0.8836    0.8063    0.8431       160
+          loitering     0.7923    0.6438    0.7103       160
+     looking_around     0.9299    0.9125    0.9211       160
+            opening     0.8938    0.8938    0.8938       160
+         picking_up     0.9463    0.9038    0.9246       156
+          pocket_in     0.9494    0.9494    0.9494        79
+         pocket_out     0.9375    0.9494    0.9434        79
+           pointing     0.8457    0.8562    0.8509       160
+            pulling     0.9576    0.9875    0.9723       160
+            pushing     0.9172    0.9688    0.9422       160
+            running     0.9845    0.7937    0.8789       160
+            sitting     0.9861    0.8987    0.9404        79
+       sitting_down     0.6842    0.9873    0.8083        79
+           standing     0.9457    0.7625    0.8443       160
+        standing_up     0.5643    1.0000    0.7215        79
+            talking     0.8688    0.8688    0.8688       160
+   talking_on_phone     0.8730    0.8912    0.8820       239
+           throwing     0.9363    0.9187    0.9274       160
+transferring_object     0.9026    0.8688    0.8854       160
+           using_pc     1.0000    1.0000    1.0000        79
+        using_phone     0.8664    0.8954    0.8807       239
+            walking     0.8395    0.4250    0.5643       160
+        waving_hand     0.9375    0.8438    0.8882       160
+     carrying_heavy     0.6071    0.6375    0.6220        80
+     carrying_light     0.4211    0.6000    0.4948        80
+       setting_down     0.9177    0.9062    0.9119       160
+
+           accuracy                         0.8482      5027
+          macro avg     0.8566    0.8520    0.8467      5027
+       weighted avg     0.8682    0.8482    0.8515      5027

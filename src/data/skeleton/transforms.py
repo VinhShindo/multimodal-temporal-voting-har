@@ -17,6 +17,10 @@ COCO_FLIP_PAIRS = [
     (1, 2), (3, 4), (5, 6), (7, 8), (9, 10),
     (11, 12), (13, 14), (15, 16),
 ]
+UTD_FLIP_PAIRS = [
+    (4, 8), (5, 9), (6, 10), (7, 11),
+    (12, 16), (13, 17), (14, 18), (15, 19),
+]
 
 
 # ============================================================
@@ -154,6 +158,29 @@ def train_transform(kps: np.ndarray, target_len: int = 64,
         clip = random_joint_dropout(clip, max_joints=3)
     else:
         raise ValueError(f"Unknown aug level: {level}")
+    return clip.astype(np.float32), step
+
+
+def train_transform_3d(kps: np.ndarray, target_len: int = 64,
+                       level: str = "light"):
+    """Augment hip-centered XYZ skeletons without applying 2D transforms."""
+    if level == "none":
+        return temporal_sample(kps, target_len, train=False)
+    if level not in {"light", "strong"}:
+        raise ValueError(f"Unsupported 3D skeleton augmentation level: {level}")
+
+    clip, step = temporal_sample(kps, target_len, train=True)
+    if np.random.rand() < 0.5:
+        clip[:, :, 0] *= -1.0
+        for left, right in UTD_FLIP_PAIRS:
+            clip[:, [left, right], :] = clip[:, [right, left], :]
+
+    scale = np.random.uniform(0.9, 1.1)
+    clip[:, :, :3] *= scale
+    if level == "strong":
+        clip[:, :, :3] += np.random.normal(
+            0.0, 0.005, size=clip[:, :, :3].shape
+        ).astype(np.float32)
     return clip.astype(np.float32), step
 
 

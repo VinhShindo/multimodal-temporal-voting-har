@@ -1,0 +1,5 @@
+method: weighted_probability
+weights:
+  skeleton: 0.3
+  imu: 0.4
+  rgb: 0.3

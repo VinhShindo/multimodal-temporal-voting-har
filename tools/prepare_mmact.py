@@ -34,14 +34,14 @@ RAW = (RAW_ROOT / "trimmed"
 OUT = Path("data/processed/MMAct")
 NUM_KP = 17
 CLASSES = [
-    # 32 classes gốc
+    # 32 core MMAct Challenge 2021 labels
     "carrying", "checking_time", "closing", "crouching", "drinking",
     "entering", "exiting", "fall", "jumping", "kicking", "loitering",
     "looking_around", "opening", "picking_up", "pocket_in", "pocket_out",
     "pointing", "pulling", "pushing", "running", "sitting", "sitting_down",
     "standing", "standing_up", "talking", "talking_on_phone", "throwing",
     "transferring_object", "using_pc", "using_phone", "walking", "waving_hand",
-    # 3 classes mở rộng
+    # 3 labels also present in Challenge 2021; local notes associate them with hdd2
     "carrying_heavy", "carrying_light", "setting_down",
 ]
 CLASS2ID = {c: i for i, c in enumerate(CLASSES)}

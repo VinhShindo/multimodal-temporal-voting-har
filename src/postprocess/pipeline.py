@@ -51,8 +51,11 @@ def window_predictions_to_frame_labels(preds, duration_sec, fps=30.0,
     n_frames = int(round(duration_sec * fps))
     if n_frames <= 0:
         return np.zeros(0, dtype=np.int32)
+    if not 0.0 <= conf_threshold <= 1.0:
+        raise ValueError("conf_threshold must be between 0 and 1")
 
     votes = np.zeros((n_frames, num_classes), dtype=np.float32)
+    coverage = np.zeros(n_frames, dtype=np.float32)
 
     for p in preds:
         f0 = max(0, int(round(p["start"] * fps)))
@@ -61,13 +64,16 @@ def window_predictions_to_frame_labels(preds, duration_sec, fps=30.0,
             continue
         conf = float(p.get("confidence", 1.0))
         votes[f0:f1, p["class_id"]] += conf
+        coverage[f0:f1] += 1.0
 
-    # Argmax + confidence threshold
-    max_votes = votes.max(axis=1)
-    labels = votes.argmax(axis=1).astype(np.int32)
+    # Normalize overlapping window votes so the threshold remains in [0, 1].
+    scores = votes / np.maximum(coverage[:, None], 1.0)
+    max_scores = scores.max(axis=1)
+    labels = scores.argmax(axis=1).astype(np.int32)
+    labels[coverage == 0] = NO_ACTION_ID
 
     if conf_threshold > 0:
-        uncertain = max_votes < conf_threshold
+        uncertain = (coverage > 0) & (max_scores < conf_threshold)
         labels[uncertain] = NO_ACTION_ID
 
     # Override gap frames
@@ -172,6 +178,43 @@ def refine_segments_by_voting(segments, preds, fps=30.0,
     return refined
 
 
+def refine_segment_edges(segments, boundary_intervals, tolerance_sec=0.0):
+    """Snap segment edges to nearby motion-boundary edges without hard gating."""
+    if not segments or not boundary_intervals or tolerance_sec <= 0:
+        return segments
+    boundary_edges = sorted(
+        float(edge)
+        for interval in boundary_intervals
+        for edge in interval
+    )
+    refined = []
+    for segment in segments:
+        start = min(
+            boundary_edges,
+            key=lambda edge: abs(edge - segment.start),
+            default=segment.start,
+        )
+        end = min(
+            boundary_edges,
+            key=lambda edge: abs(edge - segment.end),
+            default=segment.end,
+        )
+        if abs(start - segment.start) > tolerance_sec:
+            start = segment.start
+        if abs(end - segment.end) > tolerance_sec:
+            end = segment.end
+        if end <= start:
+            start, end = segment.start, segment.end
+        refined.append(Segment(
+            start=start,
+            end=end,
+            class_id=segment.class_id,
+            class_name=segment.class_name,
+            confidence=segment.confidence,
+        ))
+    return refined
+
+
 # ============================================================
 # Legacy
 # ============================================================
@@ -205,7 +248,9 @@ def run_postprocess(preds, class_names, duration,
                      fps=30.0, num_classes=32,
                      skel=None, gap_mask=None,
                      smooth_kernel=0, t_avg=2.0, min_duration=1.0,
-                     conf_threshold=0.05,
+                     conf_threshold=0.0,
+                     boundary_intervals=None,
+                     boundary_tolerance_sec=0.0,
                      use_refinement=True):
     """
     Full pipeline:
@@ -253,10 +298,15 @@ def run_postprocess(preds, class_names, duration,
             segs, preds, fps=fps,
             num_classes=num_classes, class_names=class_names)
 
-    # 5. Linking
+    # 5. Softly align nearby edges to motion-boundary proposals.
+    segs = refine_segment_edges(
+        segs, boundary_intervals, tolerance_sec=boundary_tolerance_sec
+    )
+
+    # 6. Linking
     segs = link_segments(segs, t_avg=min(t_avg, 0.5))
 
-    # 6. Remove short
+    # 7. Remove short
     segs = remove_short(segs, min_duration=min_duration)
 
     return segs

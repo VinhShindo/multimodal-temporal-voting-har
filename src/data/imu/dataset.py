@@ -1,4 +1,4 @@
-"""MMAct IMU dataset."""
+"""Manifest-driven IMU dataset loader."""
 import numpy as np
 import torch
 from torch.utils.data import Dataset
@@ -11,6 +11,18 @@ from src.common.manifest_paths import resolve_train_val_manifests
 
 IMU_EVENT_COLUMNS = ["subject", "scene", "session", "action"]
 DERIVED_FEATURE_CHANNELS = 10
+
+
+def feature_channel_count(feature_set: str, raw_channels: int) -> int:
+    if raw_channels < 1:
+        raise ValueError(f"raw_channels must be positive, got {raw_channels}")
+    if feature_set == "raw":
+        return raw_channels
+    if feature_set == "gravity_jerk":
+        return 3 * raw_channels + 1
+    if feature_set == "gravity_jerk_plus":
+        return 5 * raw_channels + 1
+    raise ValueError(f"Unsupported IMU feature set: {feature_set}")
 
 
 def transform_imu_features(sig: np.ndarray, feature_set: str,
@@ -72,13 +84,19 @@ class IMUDataset(Dataset):
         self.num_eval_crops = int(self.cfg["window"].get("eval_crops", 1))
         self.feature_set = feature_set
         self.sampling_rate = float(self.cfg["sensor"]["sampling_rate"])
+        self.num_sensor_channels = len(self.cfg["sensor"]["channels"])
 
     def __len__(self):
         return len(self.df)
 
     def __getitem__(self, idx):
         row = self.df.iloc[idx]
-        sig = np.load(row["imu_path"])                 # (T, 3)
+        sig = np.load(row["imu_path"])
+        if sig.ndim != 2 or sig.shape[1] != self.num_sensor_channels:
+            raise ValueError(
+                f"Expected IMU shape (T, {self.num_sensor_channels}) in "
+                f"{row['imu_path']}, got {sig.shape}"
+            )
         sig = transform_imu_features(sig, self.feature_set, self.sampling_rate)
 
         if sig.shape[0] < self.window_size:

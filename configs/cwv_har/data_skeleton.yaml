@@ -1,0 +1,20 @@
+dataset: CWV-HAR
+modality: skeleton
+
+paths:
+  manifest_dir: data/CWV-HAR/manifests
+  protocol: x_view
+  train_manifest: train.csv
+  val_manifest: val.csv
+
+layout:
+  num_joints: 17
+  coords: [x, y, conf]
+
+normalize:
+  root_joints: [11, 12]
+  scale_joints: [5, 6]
+
+sequence:
+  target_len: 64
+  interpolation: linear

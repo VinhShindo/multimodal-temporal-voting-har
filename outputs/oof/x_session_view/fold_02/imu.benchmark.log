@@ -1,0 +1,3 @@
+Training imu/tcn; log=/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_session_view/fold_02/benchmark/imu/x_session_view_20261126_195201_453359/tcn.train.log
+/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_session_view/fold_02/benchmark/imu/x_session_view_20261126_195201_453359
+best=20261126_195204_bench_20261126_195201_453359_tcn arch=tcn acc=0.7645 macro_f1=0.7516

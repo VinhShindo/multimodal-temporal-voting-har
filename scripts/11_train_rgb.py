@@ -25,7 +25,7 @@ import yaml
 from tqdm import tqdm
 
 from src.common.run_logger import RunLogger, Timer, load_class_names
-from src.common.manifest_paths import MM_ACT_PROTOCOLS
+from src.common.manifest_paths import SUPPORTED_PROTOCOLS
 from src.data.rgb.dataset import build_loaders
 from src.models.rgb.video_backbone import build_video_model, SUPPORTED_ARCHS
 from src.evaluation.isolated_eval import full_evaluation
@@ -103,7 +103,7 @@ def main(argv=None, shared_loaders=None):
     ap.add_argument("--classes-cfg", default="configs/classes_mmact.yaml")
     ap.add_argument("--manifest-dir", default=None,
                     help="Override paths.manifest_dir from the data config")
-    ap.add_argument("--protocol", choices=MM_ACT_PROTOCOLS, default=None)
+    ap.add_argument("--protocol", choices=SUPPORTED_PROTOCOLS, default=None)
     ap.add_argument("--device",
                     default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--arch", default=None, choices=SUPPORTED_ARCHS)
@@ -153,6 +153,8 @@ def main(argv=None, shared_loaders=None):
         data_cfg = yaml.safe_load(f)
     protocol = args.protocol or data_cfg["paths"].get("protocol", "x_view")
     cfg["protocol"] = protocol
+    cfg["data_cfg"] = str(Path(args.data_cfg).resolve())
+    cfg["classes_cfg"] = str(Path(args.classes_cfg).resolve())
 
     arch = args.arch or cfg["model"].get("arch", "mc3_18")
     cfg["model"]["arch"] = arch

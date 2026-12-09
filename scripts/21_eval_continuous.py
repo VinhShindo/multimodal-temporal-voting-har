@@ -11,7 +11,8 @@ import numpy as np
 
 from src.common.run_logger import RunLogger
 from src.evaluation.continuous_metrics import (
-    frame_wise_accuracy, match_segments, boundary_metrics, load_gt_segments,
+    frame_wise_accuracy, background_metrics, match_segments, boundary_metrics,
+    load_gt_segments,
 )
 from src.postprocess.linking import Segment
 
@@ -44,7 +45,7 @@ def main():
         sid = sdir.name
         gt_dir = sessions_root / sid
         if not (gt_dir / "annotation.csv").exists():
-            continue
+            raise FileNotFoundError(f"Missing ground-truth annotations: {gt_dir}")
 
         preds = []
         with open(sdir / "segments.csv", encoding="utf-8") as f:
@@ -58,32 +59,83 @@ def main():
         gt = load_gt_segments(gt_dir / "annotation.csv")
         meta = json.loads((gt_dir / "metadata.json").read_text(encoding="utf-8"))
         duration = meta["duration_sec"]
+        fps = float(meta.get("fps", args.fps))
+        ignored_intervals = []
+        ignored_path = gt_dir / "ignored_annotation.csv"
+        if ignored_path.is_file():
+            with ignored_path.open(encoding="utf-8") as f:
+                ignored_intervals = [
+                    (float(row["start_sec"]), float(row["end_sec"]))
+                    for row in csv.DictReader(f)
+                ]
 
-        fw = frame_wise_accuracy(preds, gt, duration, fps=args.fps)
-        sm = match_segments(preds, gt, iou_threshold=args.iou_threshold)
+        fw = frame_wise_accuracy(
+            preds, gt, duration, fps=fps, ignored_intervals=ignored_intervals
+        )
+        bg = background_metrics(
+            preds, gt, duration, fps=fps, ignored_intervals=ignored_intervals
+        )
+        has_background = bg["background_frames"] > 0
+        sm = match_segments(
+            preds,
+            gt,
+            iou_threshold=args.iou_threshold,
+            ignored_intervals=ignored_intervals,
+        )
         gt_b = [(s.start, s.end) for s in gt]
         pr_b = [(s.start, s.end) for s in preds]
-        bm = boundary_metrics(pr_b, gt_b, tolerance_sec=args.boundary_tol)
+        bm = boundary_metrics(
+            pr_b,
+            gt_b,
+            tolerance_sec=args.boundary_tol,
+            ignored_intervals=ignored_intervals,
+        )
+        ignored_seconds = sum(end - start for start, end in ignored_intervals)
 
         row = {"session_id": sid, "duration": duration,
                 "n_gt": len(gt), "n_pred": len(preds),
+                "n_ignored_gt": len(ignored_intervals),
+                "ignored_seconds": ignored_seconds,
                 "frame_acc": fw, "seg_f1": sm["f1"],
+                "background_f1": bg["f1"] if has_background else None,
+                "background_prec": bg["precision"] if has_background else None,
+                "background_rec": bg["recall"] if has_background else None,
+                "background_frames": bg["background_frames"],
                 "seg_prec": sm["precision"], "seg_rec": sm["recall"],
                 "mean_iou": sm["mean_iou"],
                 "bound_f1": bm["f1"], "bound_prec": bm["precision"],
                 "bound_rec": bm["recall"]}
         rows.append(row)
+        background_f1 = (
+            f"{row['background_f1']:.4f}"
+            if row["background_f1"] is not None else "N/A (no GT background)"
+        )
         run.info(f"  [{sid}] dur={duration:.1f}s gt={len(gt)} pred={len(preds)}  "
+                 f"ignored={len(ignored_intervals)} segments/{ignored_seconds:.1f}s  "
                  f"frame_acc={fw:.4f}  seg_f1={sm['f1']:.4f}  "
+                 f"bg_f1={background_f1}  "
                  f"iou={sm['mean_iou']:.4f}  bound_f1={bm['f1']:.4f}")
 
     if not rows:
-        run.info("  ✗ Không có session nào"); return
+        raise ValueError(f"No continuous sessions to evaluate under {run_dir}")
 
     def mean(k): return float(np.mean([r[k] for r in rows]))
+    background_rows = [row for row in rows if row["background_frames"] > 0]
+
+    def mean_background(key):
+        if not background_rows:
+            return None
+        return float(np.mean([row[key] for row in background_rows]))
+
     summary = {
         "n_sessions": len(rows),
+        "n_ignored_gt": sum(r["n_ignored_gt"] for r in rows),
+        "ignored_seconds": sum(r["ignored_seconds"] for r in rows),
         "mean_frame_acc":  mean("frame_acc"),
+        "n_background_sessions": len(background_rows),
+        "mean_background_f1": mean_background("background_f1"),
+        "mean_background_precision": mean_background("background_prec"),
+        "mean_background_recall": mean_background("background_rec"),
         "mean_seg_f1":     mean("seg_f1"),
         "mean_seg_prec":   mean("seg_prec"),
         "mean_seg_rec":    mean("seg_rec"),
@@ -106,6 +158,30 @@ def main():
     run.info("=" * 70)
     run.info(f"  Sessions:           {summary['n_sessions']}")
     run.info(f"  Frame-wise acc:     {summary['mean_frame_acc']:.4f}")
+    run.info(
+        "  Background F1:      "
+        + (
+            f"{summary['mean_background_f1']:.4f}"
+            if summary["mean_background_f1"] is not None
+            else "N/A (no GT background)"
+        )
+    )
+    run.info(
+        "  Background Prec.:   "
+        + (
+            f"{summary['mean_background_precision']:.4f}"
+            if summary["mean_background_precision"] is not None
+            else "N/A (no GT background)"
+        )
+    )
+    run.info(
+        "  Background Recall:  "
+        + (
+            f"{summary['mean_background_recall']:.4f}"
+            if summary["mean_background_recall"] is not None
+            else "N/A (no GT background)"
+        )
+    )
     run.info(f"  Segment F1:         {summary['mean_seg_f1']:.4f}")
     run.info(f"  Segment Precision:  {summary['mean_seg_prec']:.4f}")
     run.info(f"  Segment Recall:     {summary['mean_seg_rec']:.4f}")

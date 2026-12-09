@@ -1,0 +1,20 @@
+{
+  "modality": "imu",
+  "split": "x_sub_view",
+  "train_rows": 3319,
+  "val_rows": 845,
+  "clip_id_overlap": 0,
+  "train_unique_events": 3319,
+  "val_unique_events": 845,
+  "physical_event_overlap": 0,
+  "audit_status": "PASS",
+  "generator_manifest_status": null,
+  "incomplete_manifests_override": false,
+  "excluded_imu_runs_without_explicit_split": 0,
+  "benchmark_mode": "train",
+  "requested_architectures": [
+    "tcn"
+  ],
+  "seed": 43,
+  "failed_architectures": []
+}

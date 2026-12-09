@@ -212,9 +212,13 @@ def _t_out(T: int, n_stride2: int = 2) -> int:
 class CTRGCN(nn.Module):
     def __init__(self, num_classes: int = 35, num_joints: int = 17,
                  in_channels: int = 6, base_channels: int = 64,
-                 dropout: float = 0.3):
+                 dropout: float = 0.3, graph_edges=None,
+                 graph_center: int | None = None):
         super().__init__()
-        A3 = build_A_3subset(num_joints)
+        A3 = build_A_3subset(
+            num_joints,
+            edges=COCO_EDGES if graph_edges is None else graph_edges,
+            center=11 if graph_center is None else graph_center)
         self.data_bn = nn.BatchNorm1d(in_channels * num_joints)
         c = base_channels
         cfgs = [
@@ -324,11 +328,13 @@ class PartTransformerHead(nn.Module):
 
     def __init__(self, c: int = 256, t_out: int = 16, num_joints: int = 17,
                  depth: int = 2, heads: int = 4, drop: float = 0.1,
-                 drop_path: float = 0.1, part_drop: float = 0.1):
+                 drop_path: float = 0.1, part_drop: float = 0.1,
+                 parts=None):
         super().__init__()
-        P = len(PARTS)
+        parts = PARTS if parts is None else parts
+        P = len(parts)
         pm = torch.zeros(P, num_joints)
-        for i, js in enumerate(PARTS):
+        for i, js in enumerate(parts):
             pm[i, js] = 1.0 / len(js)
         self.register_buffer("pm", pm)
         self.part_drop = part_drop
@@ -370,14 +376,19 @@ class CTRGCNPart(nn.Module):
                  in_channels: int = 11, target_len: int = 64,
                  base_channels: int = 64, dropout: float = 0.4,
                  depth: int = 2, heads: int = 4, drop_path: float = 0.1,
-                 part_drop: float = 0.1):
+                 part_drop: float = 0.1, graph_edges=None,
+                 graph_center: int | None = None, parts=None):
         super().__init__()
-        A3 = build_A_3subset(num_joints)
+        A3 = build_A_3subset(
+            num_joints,
+            edges=COCO_EDGES if graph_edges is None else graph_edges,
+            center=11 if graph_center is None else graph_center)
         c4 = base_channels * 4
         self.backbone = GCNBackbone(in_channels, num_joints, A3,
                                     global_layer_cfg(in_channels, base_channels))
         self.head = PartTransformerHead(c4, _t_out(target_len), num_joints,
-                                        depth, heads, 0.1, drop_path, part_drop)
+                                        depth, heads, 0.1, drop_path, part_drop,
+                                        parts=parts)
         self.norm = nn.LayerNorm(c4)
         self.dropout = nn.Dropout(dropout)
         self.fc = nn.Linear(c4, num_classes)
@@ -398,13 +409,17 @@ def build_model(arch: str = "ctrgcn_head", num_classes: int = 35, num_joints: in
     arch = str(arch).lower()
     if arch == "ctrgcn":
         return CTRGCN(num_classes, num_joints, in_channels or 6,
-                      dropout=kw.get("dropout", 0.3))
+                      dropout=kw.get("dropout", 0.3),
+                      graph_edges=kw.get("graph_edges"),
+                      graph_center=kw.get("graph_center"))
     common = dict(dropout=kw.get("dropout", 0.4), depth=kw.get("tf_depth", 2),
                   heads=kw.get("tf_heads", 4), drop_path=kw.get("drop_path", 0.1),
                   part_drop=kw.get("part_drop", 0.1))
     if arch == "ctrgcn_head":
         return CTRGCNPart(num_classes, num_joints, in_channels or 11,
-                          target_len, **common)
+                          target_len, graph_edges=kw.get("graph_edges"),
+                          graph_center=kw.get("graph_center"),
+                          parts=kw.get("parts"), **common)
     raise ValueError(f"Unknown arch: {arch}")
 
 

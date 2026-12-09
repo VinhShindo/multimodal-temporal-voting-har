@@ -1,0 +1,18 @@
+dataset: UTD-MHAD
+modality: skeleton
+
+paths:
+  manifest_dir: data/UTD-MHAD/derived/manifests
+  protocol: x_subject
+  train_manifest: train.csv
+  val_manifest: val.csv
+
+layout:
+  num_joints: 20
+  spatial_mode: xyz
+  coords: [x, y, z]
+  parents: [1, 2, 3, -1, 1, 4, 5, 6, 1, 8, 9, 10, 3, 12, 13, 14, 3, 16, 17, 18]
+
+sequence:
+  target_len: 64
+  interpolation: linear

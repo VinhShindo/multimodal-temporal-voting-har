@@ -2,8 +2,10 @@
 import numpy as np
 
 
-def frame_wise_accuracy(pred_segs, gt_segs, duration, fps=30.0):
-    n = int(duration * fps)
+def frame_wise_accuracy(
+    pred_segs, gt_segs, duration, fps=30.0, ignored_intervals=None
+):
+    n = int(round(duration * fps))
     if n <= 0: return 0.0
     pl = np.full(n, -1, dtype=np.int32)
     gl = np.full(n, -1, dtype=np.int32)
@@ -15,7 +17,109 @@ def frame_wise_accuracy(pred_segs, gt_segs, duration, fps=30.0):
         i0 = max(0, int(s.start * fps))
         i1 = min(n, int(s.end * fps))
         gl[i0:i1] = s.class_id
-    return float((pl == gl).mean())
+    valid = np.ones(n, dtype=bool)
+    for start, end in ignored_intervals or ():
+        i0 = max(0, int(np.floor(start * fps)))
+        i1 = min(n, int(np.ceil(end * fps)))
+        valid[i0:i1] = False
+    return float((pl[valid] == gl[valid]).mean()) if valid.any() else 0.0
+
+
+def background_metrics(
+    pred_segs, gt_segs, duration, fps=30.0, ignored_intervals=None
+):
+    n = int(round(duration * fps))
+    if n <= 0:
+        return {
+            "precision": 0.0, "recall": 0.0, "f1": 0.0,
+            "background_frames": 0,
+        }
+    pred_action = np.zeros(n, dtype=bool)
+    gt_action = np.zeros(n, dtype=bool)
+    for segment in pred_segs:
+        start = max(0, int(np.floor(segment.start * fps)))
+        end = min(n, int(np.ceil(segment.end * fps)))
+        pred_action[start:end] = True
+    for segment in gt_segs:
+        start = max(0, int(np.floor(segment.start * fps)))
+        end = min(n, int(np.ceil(segment.end * fps)))
+        gt_action[start:end] = True
+
+    valid = np.ones(n, dtype=bool)
+    for start, end in ignored_intervals or ():
+        i0 = max(0, int(np.floor(start * fps)))
+        i1 = min(n, int(np.ceil(end * fps)))
+        valid[i0:i1] = False
+
+    pred_background = ~pred_action
+    gt_background = ~gt_action
+    true_positive = int(np.count_nonzero(valid & pred_background & gt_background))
+    false_positive = int(np.count_nonzero(valid & pred_background & ~gt_background))
+    false_negative = int(np.count_nonzero(valid & ~pred_background & gt_background))
+    precision = (
+        true_positive / (true_positive + false_positive)
+        if true_positive + false_positive else 0.0
+    )
+    recall = (
+        true_positive / (true_positive + false_negative)
+        if true_positive + false_negative else 0.0
+    )
+    f1 = (
+        2 * precision * recall / (precision + recall)
+        if precision + recall else 0.0
+    )
+    return {
+        "precision": precision,
+        "recall": recall,
+        "f1": f1,
+        "background_frames": int(np.count_nonzero(valid & gt_background)),
+    }
+
+
+def _normalized_ignored_intervals(ignored_intervals):
+    merged = []
+    for start, end in sorted(ignored_intervals or ()):
+        if end <= start:
+            continue
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    return merged
+
+
+def _clip_segments_around_ignored(segments, ignored_intervals):
+    ignored_intervals = _normalized_ignored_intervals(ignored_intervals)
+    if not ignored_intervals:
+        return list(segments)
+
+    from src.postprocess.linking import Segment
+
+    clipped = []
+    for segment in segments:
+        pieces = [(segment.start, segment.end)]
+        for ignored_start, ignored_end in ignored_intervals:
+            next_pieces = []
+            for start, end in pieces:
+                if ignored_end <= start or ignored_start >= end:
+                    next_pieces.append((start, end))
+                    continue
+                if start < ignored_start:
+                    next_pieces.append((start, ignored_start))
+                if ignored_end < end:
+                    next_pieces.append((ignored_end, end))
+            pieces = next_pieces
+        clipped.extend(
+            Segment(
+                start=start,
+                end=end,
+                class_id=segment.class_id,
+                class_name=segment.class_name,
+                confidence=segment.confidence,
+            )
+            for start, end in pieces if end > start
+        )
+    return clipped
 
 
 def temporal_iou(pred, gt):
@@ -24,7 +128,10 @@ def temporal_iou(pred, gt):
     return inter / union if union > 0 else 0.0
 
 
-def match_segments(pred_segs, gt_segs, iou_threshold=0.5):
+def match_segments(
+    pred_segs, gt_segs, iou_threshold=0.5, ignored_intervals=None
+):
+    pred_segs = _clip_segments_around_ignored(pred_segs, ignored_intervals)
     matched_gt, matched_pred, ious = set(), set(), []
     for pi, p in enumerate(pred_segs):
         best_iou, best_gi = 0.0, -1
@@ -47,9 +154,17 @@ def match_segments(pred_segs, gt_segs, iou_threshold=0.5):
             "n_gt": len(gt_segs), "n_pred": len(pred_segs)}
 
 
-def boundary_metrics(pred_bounds, gt_bounds, tolerance_sec=0.3):
+def boundary_metrics(
+    pred_bounds, gt_bounds, tolerance_sec=0.3, ignored_intervals=None
+):
     gt_b = [x for g in gt_bounds for x in (g[0], g[1])]
     pr_b = [x for g in pred_bounds for x in (g[0], g[1])]
+    if ignored_intervals:
+        ignored_intervals = _normalized_ignored_intervals(ignored_intervals)
+        def is_ignored(value):
+            return any(start <= value <= end for start, end in ignored_intervals)
+        gt_b = [value for value in gt_b if not is_ignored(value)]
+        pr_b = [value for value in pr_b if not is_ignored(value)]
     if not gt_b or not pr_b:
         return {"matched": 0, "n_gt": len(gt_b), "n_pred": len(pr_b),
                 "precision": 0.0, "recall": 0.0, "f1": 0.0}
@@ -79,4 +194,5 @@ def load_gt_segments(annotation_csv):
     df = pd.read_csv(annotation_csv)
     return [Segment(start=float(r["start_sec"]), end=float(r["end_sec"]),
                     class_id=int(r["class_id"]),
-                    class_name=r["class_name"]) for _, r in df.iterrows()]
+                    class_name=r.get("class_name", r.get("label", "")))
+            for _, r in df.iterrows()]

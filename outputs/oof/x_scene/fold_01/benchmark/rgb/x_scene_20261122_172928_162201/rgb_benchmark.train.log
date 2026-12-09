@@ -1,0 +1,85 @@
+[RGB] Disk-backed cache: 10233 clips, max 4 mmap handles per worker
+[RGB] Disk-backed cache: 2560 clips, max 4 mmap handles per worker
+[RGB] train=10233 val=2560 | frames=16 | size=224
+
+[RGB benchmark] Training mc3_18 with shared loaders
+======================================================================
+  RGB TRAINING — 20261122_172933_bench_20261122_172928_162201_mc3_18
+======================================================================
+  Device:      cuda
+  Arch:        mc3_18
+  Pretrained:  True
+  Epochs:      25
+  Batch:       4
+  AMP:         True
+  Max samples: all
+  Seed:        43
+  Run dir:     outputs/runs/rgb/20261122_172933_bench_20261122_172928_162201_mc3_18
+
+[Data] Loading...
+[Data] train=10233 val=2560
+[Model] mc3_18  params=11.51M
+
+──────────────────────────────────────────────────────────────────────
+  TRAINING
+──────────────────────────────────────────────────────────────────────
+
+[E00] lr=0.000050 | tr loss=2.1384 acc=0.4562 f1=0.4412 | va loss=1.4250 acc=0.7180 f1=0.7052 | 6m18s
+  ✓ Saved best (val_f1=0.7052)
+[E01] lr=0.000050 | tr loss=1.3237 acc=0.7467 f1=0.7465 | va loss=1.3282 acc=0.7691 f1=0.7622 | 6m28s
+  ✓ Saved best (val_f1=0.7622)
+[E02] lr=0.000049 | tr loss=1.1543 acc=0.8199 f1=0.8196 | va loss=1.2467 acc=0.8074 f1=0.7986 | 6m16s
+  ✓ Saved best (val_f1=0.7986)
+[E03] lr=0.000048 | tr loss=1.0693 acc=0.8667 f1=0.8655 | va loss=1.1807 acc=0.8344 f1=0.8358 | 6m28s
+  ✓ Saved best (val_f1=0.8358)
+[E04] lr=0.000047 | tr loss=0.9956 acc=0.8931 f1=0.8938 | va loss=1.2047 acc=0.8469 f1=0.8495 | 6m34s
+  ✓ Saved best (val_f1=0.8495)
+[E05] lr=0.000045 | tr loss=0.9534 acc=0.9132 f1=0.9123 | va loss=1.0930 acc=0.8770 f1=0.8814 | 6m41s
+  ✓ Saved best (val_f1=0.8814)
+[E06] lr=0.000043 | tr loss=0.9263 acc=0.9208 f1=0.9226 | va loss=1.1263 acc=0.8773 f1=0.8811 | 6m33s
+[E07] lr=0.000040 | tr loss=0.8895 acc=0.9370 f1=0.9371 | va loss=1.1072 acc=0.8770 f1=0.8831 | 6m21s
+  ✓ Saved best (val_f1=0.8831)
+[E08] lr=0.000038 | tr loss=0.8613 acc=0.9508 f1=0.9500 | va loss=1.0819 acc=0.8824 f1=0.8790 | 6m18s
+[E09] lr=0.000035 | tr loss=0.8470 acc=0.9487 f1=0.9485 | va loss=1.0652 acc=0.8863 f1=0.8887 | 6m30s
+  ✓ Saved best (val_f1=0.8887)
+[E10] lr=0.000031 | tr loss=0.8280 acc=0.9577 f1=0.9573 | va loss=1.0353 acc=0.8887 f1=0.8926 | 6m36s
+  ✓ Saved best (val_f1=0.8926)
+[E11] lr=0.000028 | tr loss=0.8175 acc=0.9621 f1=0.9628 | va loss=1.0593 acc=0.8887 f1=0.8865 | 6m24s
+[E12] lr=0.000025 | tr loss=0.8013 acc=0.9671 f1=0.9670 | va loss=1.0173 acc=0.8965 f1=0.8937 | 6m27s
+  ✓ Saved best (val_f1=0.8937)
+[E13] lr=0.000022 | tr loss=0.7792 acc=0.9770 f1=0.9767 | va loss=1.0124 acc=0.8961 f1=0.8952 | 6m32s
+  ✓ Saved best (val_f1=0.8952)
+[E14] lr=0.000019 | tr loss=0.7681 acc=0.9802 f1=0.9797 | va loss=0.9995 acc=0.8980 f1=0.8982 | 6m24s
+  ✓ Saved best (val_f1=0.8982)
+[E15] lr=0.000015 | tr loss=0.7586 acc=0.9831 f1=0.9834 | va loss=1.0024 acc=0.8973 f1=0.8988 | 6m21s
+  ✓ Saved best (val_f1=0.8988)
+[E16] lr=0.000013 | tr loss=0.7480 acc=0.9868 f1=0.9868 | va loss=1.0129 acc=0.8977 f1=0.9005 | 6m27s
+  ✓ Saved best (val_f1=0.9005)
+[E17] lr=0.000010 | tr loss=0.7410 acc=0.9872 f1=0.9873 | va loss=0.9926 acc=0.9031 f1=0.9055 | 6m27s
+  ✓ Saved best (val_f1=0.9055)
+[E18] lr=0.000007 | tr loss=0.7321 acc=0.9917 f1=0.9920 | va loss=0.9967 acc=0.9059 f1=0.9085 | 6m26s
+  ✓ Saved best (val_f1=0.9085)
+[E19] lr=0.000005 | tr loss=0.7216 acc=0.9942 f1=0.9943 | va loss=0.9882 acc=0.9023 f1=0.9021 | 6m25s
+[E20] lr=0.000003 | tr loss=0.7215 acc=0.9936 f1=0.9934 | va loss=0.9834 acc=0.9016 f1=0.9001 | 6m29s
+[E21] lr=0.000002 | tr loss=0.7151 acc=0.9969 f1=0.9969 | va loss=1.0051 acc=0.9004 f1=0.8971 | 6m23s
+[E22] lr=0.000001 | tr loss=0.7148 acc=0.9963 f1=0.9963 | va loss=0.9940 acc=0.9039 f1=0.9036 | 6m28s
+[E23] lr=0.000000 | tr loss=0.7131 acc=0.9961 f1=0.9961 | va loss=0.9932 acc=0.9020 f1=0.9025 | 6m21s
+[E24] lr=0.000000 | tr loss=0.7109 acc=0.9971 f1=0.9971 | va loss=0.9892 acc=0.9016 f1=0.9014 | 6m30s
+
+✓ Training done. Best val F1 = 0.9085 (epoch 18)
+
+──────────────────────────────────────────────────────────────────────
+  FULL EVALUATION
+──────────────────────────────────────────────────────────────────────
+  Loaded best from epoch 18
+  Collecting val predictions (TTA=False)...
+  Collecting train predictions...
+  Val:   acc=0.9059  F1_macro=0.9085
+  Train: acc=0.9934  F1_macro=0.9941
+
+======================================================================
+  SUMMARY
+======================================================================
+  Best val F1 (macro): 0.9085  @ epoch 18
+  Final val accuracy:  0.9059
+  Run dir:             outputs/runs/rgb/20261122_172933_bench_20261122_172928_162201_mc3_18

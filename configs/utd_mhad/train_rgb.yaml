@@ -1,0 +1,27 @@
+dataset: UTD-MHAD
+modality: rgb
+
+model:
+  name: video_classifier
+  arch: mc3_18
+  num_classes: 27
+  dropout: 0.3
+  pretrained: true
+
+train:
+  epochs: 50
+  batch_size: 4
+  num_workers: 4
+  cache_in_memory: false
+  cache_max_clips: 4
+  prefetch_factor: 1
+  persistent_workers: true
+  amp: true
+  optimizer: adamw
+  lr: 0.00005
+  weight_decay: 0.05
+  label_smoothing: 0.1
+  warmup_epochs: 1
+  early_stop_patience: 8
+
+output_dir: outputs/checkpoints/utd_mhad_rgb

@@ -1,0 +1,2 @@
+run,result_type,architecture,stream,feature_set,split,seed,accuracy,f1_macro,f1_weighted,num_samples,parameters_m,best_epoch,train_seconds,run_dir,architecture_status,architecture_note,paper_reference
+20261122_213853_bench_20261122_213847_967707_mc3_18,single,mc3_18,,raw,x_session_scene,42,0.8971156029979559,0.9051145721203198,0.8977187856877282,4403,11.51,16,38745.64,outputs/runs/rgb/20261122_213853_bench_20261122_213847_967707_mc3_18,official_backbone_adapted,Torchvision MC3-18 with project classifier head.,Medical/Video ResNet family

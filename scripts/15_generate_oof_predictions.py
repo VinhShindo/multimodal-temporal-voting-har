@@ -74,6 +74,18 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--skeleton-epochs", type=int, default=None)
     parser.add_argument("--imu-epochs", type=int, default=None)
     parser.add_argument("--rgb-epochs", type=int, default=None)
+    parser.add_argument(
+        "--modalities",
+        nargs="+",
+        choices=MODALITIES,
+        default=None,
+        help="Generate only these modalities; default is all three.",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Regenerate the requested modalities even if already complete.",
+    )
     parser.add_argument("--max-samples", type=int, default=None,
                         help="Smoke test only; do not use for final OOF")
     parser.add_argument(
@@ -252,10 +264,40 @@ def aggregate_oof(
     }
 
 
+def write_json(path: Path, payload: dict) -> None:
+    temporary_path = path.with_suffix(path.suffix + ".tmp")
+    temporary_path.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    temporary_path.replace(path)
+
+
+def write_or_validate_manifest(frame: pd.DataFrame, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_file():
+        existing = pd.read_csv(path, dtype=str).fillna("")
+        expected = frame.fillna("").astype(str)
+        if not existing.equals(expected.reset_index(drop=True)):
+            raise ValueError(
+                f"Existing fold manifest does not match the current split: {path}"
+            )
+        return
+    frame.to_csv(path, index=False)
+
+
 def main() -> None:
     args = parse_args()
     if args.folds < 2:
         raise ValueError("--folds must be at least 2")
+    if args.modalities and len(set(args.modalities)) != len(args.modalities):
+        raise ValueError("--modalities cannot contain duplicates")
+    requested_modalities = (
+        MODALITIES
+        if args.modalities is None
+        else tuple(modality for modality in MODALITIES
+                   if modality in args.modalities)
+    )
     manifest_dir = Path(args.manifest_dir) if args.manifest_dir else (
         Path("data/processed/MMAct/manifests/protocols") / args.protocol
     )
@@ -302,6 +344,10 @@ def main() -> None:
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
+    for modality in MODALITIES:
+        (output_dir / "aggregated" / modality).mkdir(
+            parents=True, exist_ok=True
+        )
     splitter = StratifiedGroupKFold(
         n_splits=args.folds, shuffle=True, random_state=args.seed)
     indices = np.arange(len(source))
@@ -319,12 +365,14 @@ def main() -> None:
         "imu": Path(args.imu_run_dir),
         "rgb": Path(args.rgb_run_dir),
     }
-    fold_predictions = {modality: [] for modality in MODALITIES}
     fold_records = []
-
     for fold, (train_idx, val_idx) in enumerate(fold_splits):
         fold_dir = output_dir / f"fold_{fold:02d}"
         fold_manifest_dir = fold_dir / "manifests" / args.protocol
+        for modality in MODALITIES:
+            (fold_dir / "benchmark" / modality).mkdir(
+                parents=True, exist_ok=True
+            )
         train_ids = set(source.iloc[train_idx]["clip_id"].astype(str))
         val_ids = set(source.iloc[val_idx]["clip_id"].astype(str))
         for modality, full_manifest in modality_manifests.items():
@@ -341,51 +389,185 @@ def main() -> None:
                     f"train={len(modality_train)}, val={len(modality_val)}"
                 )
             modality_dir = fold_manifest_dir / modality
-            modality_dir.mkdir(parents=True, exist_ok=True)
-            modality_train.to_csv(modality_dir / "train.csv", index=False)
-            modality_val.to_csv(modality_dir / "val.csv", index=False)
+            write_or_validate_manifest(
+                modality_train, modality_dir / "train.csv"
+            )
+            write_or_validate_manifest(
+                modality_val, modality_dir / "val.csv"
+            )
         train_part = source.iloc[train_idx]
         val_part = source.iloc[val_idx]
-        record = {
+        fold_records.append({
             "fold": fold,
             "train_rows": int(len(train_part)),
             "val_rows": int(len(val_part)),
             "run_dirs": {},
+        })
+
+    state_path = output_dir / "oof_state.json"
+    summary_path = output_dir / "oof_summary.json"
+    metadata = {
+        "protocol": args.protocol,
+        "manifest_dir": str(manifest_dir.resolve()),
+        "train_manifest": str(train_manifest.resolve()),
+        "folds": args.folds,
+        "seed": args.seed,
+        "architectures": architectures,
+        "selected_runs": {
+            modality: str(run_dir.resolve())
+            for modality, run_dir in selected_runs.items()
+        },
+    }
+    if state_path.is_file():
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        for key, value in metadata.items():
+            if state.get(key) != value:
+                raise ValueError(
+                    f"OOF staged run metadata mismatch for {key}: "
+                    f"existing={state.get(key)!r}, requested={value!r}"
+                )
+        existing_folds = state.get("fold_records", [])
+        if [
+            (row.get("fold"), row.get("train_rows"), row.get("val_rows"))
+            for row in existing_folds
+        ] != [
+            (row["fold"], row["train_rows"], row["val_rows"])
+            for row in fold_records
+        ]:
+            raise ValueError("Existing OOF state has different fold splits")
+        fold_records = existing_folds
+        completed_modalities = state.get("completed_modalities", [])
+        state_modalities = state.get("modalities", {})
+        for modality in completed_modalities:
+            selected_run = selected_runs[modality]
+            missing = [
+                filename for filename in (
+                    "oof_train_probs.npy",
+                    "oof_train_labels.npy",
+                    "oof_train_clip_ids.npy",
+                )
+                if not (selected_run / filename).is_file()
+            ]
+            if missing:
+                raise FileNotFoundError(
+                    f"OOF state marks {modality} complete but artifacts are "
+                    f"missing from {selected_run}: {missing}"
+                )
+        state["modality_status"] = {
+            modality: (
+                "complete" if modality in completed_modalities else "pending"
+            )
+            for modality in MODALITIES
         }
-        for modality in MODALITIES:
+        if args.force:
+            for modality in requested_modalities:
+                if modality in completed_modalities:
+                    completed_modalities.remove(modality)
+                    state_modalities.pop(modality, None)
+                    for record in fold_records:
+                        record.get("run_dirs", {}).pop(modality, None)
+            if summary_path.is_file():
+                summary_path.unlink()
+            state["completed_modalities"] = completed_modalities
+            state["modalities"] = state_modalities
+            state["modality_status"] = {
+                modality: (
+                    "complete"
+                    if modality in completed_modalities else "pending"
+                )
+                for modality in MODALITIES
+            }
+            state["fold_records"] = fold_records
+            write_json(state_path, state)
+    else:
+        if (summary_path.is_file()
+                and len(requested_modalities) != len(MODALITIES)
+                and not args.force):
+            raise RuntimeError(
+                f"Found completed OOF summary without staged state at "
+                f"{summary_path}; refusing a partial overwrite."
+            )
+        if summary_path.is_file() and args.force:
+            if len(requested_modalities) != len(MODALITIES):
+                raise RuntimeError(
+                    "Regenerating a subset from a legacy completed OOF "
+                    "requires staged state; use all modalities instead."
+                )
+            summary_path.unlink()
+        completed_modalities = []
+        state_modalities = {}
+        state = {
+            **metadata,
+            "fold_records": fold_records,
+            "completed_modalities": completed_modalities,
+            "modalities": state_modalities,
+            "modality_status": {
+                modality: "pending" for modality in MODALITIES
+            },
+        }
+        write_json(state_path, state)
+
+    for modality in requested_modalities:
+        if modality in completed_modalities:
+            print(f"OOF already complete for {modality}; skipping.", flush=True)
+            continue
+
+        fold_predictions = []
+        for fold, record in enumerate(fold_records):
+            fold_dir = output_dir / f"fold_{fold:02d}"
+            fold_manifest_dir = (
+                fold_dir / "manifests" / args.protocol
+            )
             fold_run_dir = train_fold(
                 modality, architectures[modality], fold,
                 fold_manifest_dir, fold_dir, args)
             val_manifest = fold_manifest_dir / modality / "val.csv"
-            fold_predictions[modality].append(
+            fold_predictions.append(
                 collect_fold_prediction(fold_run_dir, val_manifest, modality))
             record["run_dirs"][modality] = str(fold_run_dir)
-        fold_records.append(record)
-
-    summary = {
-        "manifest_dir": str(manifest_dir),
-        "train_manifest": str(train_manifest),
-        "folds": args.folds,
-        "seed": args.seed,
-        "architectures": architectures,
-        "fold_records": fold_records,
-        "modalities": {},
-    }
-    for modality in MODALITIES:
-        summary["modalities"][modality] = aggregate_oof(
+        state_modalities[modality] = aggregate_oof(
             output_dir, modality_manifests[modality], modality,
-            fold_predictions[modality], selected_runs[modality])
+            fold_predictions, selected_runs[modality])
+        completed_modalities.append(modality)
+        state["completed_modalities"] = [
+            item for item in MODALITIES if item in completed_modalities
+        ]
+        state["modalities"] = state_modalities
+        state["modality_status"] = {
+            item: (
+                "complete" if item in completed_modalities else "pending"
+            )
+            for item in MODALITIES
+        }
+        state["fold_records"] = fold_records
+        write_json(state_path, state)
 
-    summary_path = output_dir / "oof_summary.json"
-    summary_path.write_text(
-        json.dumps(summary, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-    print(f"\nOOF complete: {summary_path}")
-    for modality in MODALITIES:
-        item = summary["modalities"][modality]
-        print(f"  {modality}: {item['samples']} samples -> "
-              f"{item['run_dir']}/oof_train_probs.npy")
+    if set(completed_modalities) == set(MODALITIES):
+        summary = {
+            **{
+                key: metadata[key]
+                for key in ("manifest_dir", "train_manifest", "folds", "seed",
+                            "architectures")
+            },
+            "fold_records": fold_records,
+            "modalities": state_modalities,
+        }
+        write_json(summary_path, summary)
+        print(f"\nOOF complete: {summary_path}")
+        for modality in MODALITIES:
+            item = state_modalities[modality]
+            print(f"  {modality}: {item['samples']} samples -> "
+                  f"{item['run_dir']}/oof_train_probs.npy")
+    else:
+        pending = [
+            modality for modality in MODALITIES
+            if modality not in completed_modalities
+        ]
+        print(
+            f"\nOOF partially complete: {state_path}; "
+            f"pending modalities: {', '.join(pending)}",
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

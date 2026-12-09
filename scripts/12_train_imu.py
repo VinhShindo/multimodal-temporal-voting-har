@@ -25,8 +25,8 @@ import yaml
 from tqdm import tqdm
 
 from src.common.run_logger import RunLogger, Timer, load_class_names
-from src.common.manifest_paths import MM_ACT_PROTOCOLS
-from src.data.imu.dataset import DERIVED_FEATURE_CHANNELS, build_loaders
+from src.common.manifest_paths import SUPPORTED_PROTOCOLS
+from src.data.imu.dataset import build_loaders, feature_channel_count
 from src.models.imu.architectures import build_imu_model
 from src.evaluation.isolated_eval import full_evaluation
 
@@ -103,7 +103,7 @@ def main():
     ap.add_argument("--classes-cfg", default="configs/classes_mmact.yaml")
     ap.add_argument("--manifest-dir", default=None,
                     help="Override paths.manifest_dir from the data config")
-    ap.add_argument("--protocol", choices=MM_ACT_PROTOCOLS, default=None)
+    ap.add_argument("--protocol", choices=SUPPORTED_PROTOCOLS, default=None)
     ap.add_argument("--arch", choices=["cnn_bilstm", "cnn_bilstm_cbam", "tcn",
                                         "tcn_temporal_pyramid", "transformer",
                                         "xtinyhar", "inceptiontime", "fckd"],
@@ -132,16 +132,15 @@ def main():
         "protocol", data_cfg["paths"].get("protocol", "x_view")
     )
     cfg["protocol"] = protocol
+    cfg["data_cfg"] = str(Path(args.data_cfg).resolve())
+    cfg["classes_cfg"] = str(Path(args.classes_cfg).resolve())
     arch = args.arch or cfg["model"].get("arch", "cnn_bilstm")
     cfg["model"]["arch"] = arch
     feature_set = args.feature_set or cfg.get("feature_set", "raw")
     cfg["feature_set"] = feature_set
-    channel_counts = {
-        "raw": 3,
-        "gravity_jerk": DERIVED_FEATURE_CHANNELS,
-        "gravity_jerk_plus": 16,
-    }
-    cfg["model"]["in_channels"] = channel_counts[feature_set]
+    raw_channels = len(data_cfg["sensor"]["channels"])
+    cfg["model"]["in_channels"] = feature_channel_count(
+        feature_set, raw_channels)
     seed = args.seed if args.seed is not None else cfg.get("seed", 42)
     cfg["seed"] = seed
     random.seed(seed)

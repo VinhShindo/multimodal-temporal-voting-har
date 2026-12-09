@@ -1,0 +1,3 @@
+Training skeleton/ctrgcn_head; log=/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_scene/fold_01/benchmark/skeleton/x_scene_20261122_170424_006579/ctrgcn_head.train.log
+/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/oof/x_scene/fold_01/benchmark/skeleton/x_scene_20261122_170424_006579
+best=20261122_170427_bench_20261122_170424_006579_ctrgcn_head arch=ctrgcn_head acc=0.9145 macro_f1=0.9084
