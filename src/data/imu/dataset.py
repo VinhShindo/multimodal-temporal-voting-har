@@ -61,12 +61,36 @@ def _load_imu_manifest(manifest_path: str,
     df = pd.read_csv(manifest_path)
     df = df[df["imu_path"].notna() & (df["imu_path"] != "")].copy()
     df["class_id"] = df["class_id"].astype(int)
-    df = df.drop_duplicates(subset=IMU_EVENT_COLUMNS)
+    if "window_sec" not in df.columns:
+        df = df.drop_duplicates(subset=IMU_EVENT_COLUMNS)
     if exclude_events:
         event_rows = map(tuple, df[IMU_EVENT_COLUMNS].to_numpy())
         keep = [event not in exclude_events for event in event_rows]
         df = df.loc[keep]
     return df.reset_index(drop=True)
+
+
+def _load_signal(row, windowed: bool, default_rate: float) -> tuple[np.ndarray, float]:
+    sampling_rate = float(row["imu_hz"]) if windowed else default_rate
+    signal = np.load(
+        row["imu_path"],
+        mmap_mode="r" if windowed else None,
+        allow_pickle=False,
+    )
+    if signal.ndim != 2 or len(signal) == 0:
+        raise ValueError(f"Invalid IMU array at {row['imu_path']}: {signal.shape}")
+    if windowed:
+        duration = float(row["duration_sec"])
+        start = float(row["start_sec"])
+        end = float(row["end_sec"])
+        if duration <= 0 or end <= start or sampling_rate <= 0:
+            raise ValueError(f"Invalid continuous IMU window: {row['clip_id']}")
+        start_idx = max(0, min(int(np.floor(start * sampling_rate)), len(signal) - 1))
+        end_idx = max(start_idx + 1, min(
+            int(np.ceil(end * sampling_rate)), len(signal)
+        ))
+        signal = signal[start_idx:end_idx]
+    return np.asarray(signal, dtype=np.float32), sampling_rate
 
 
 class IMUDataset(Dataset):
@@ -78,6 +102,7 @@ class IMUDataset(Dataset):
             self.cfg = yaml.safe_load(f)
 
         self.df = _load_imu_manifest(manifest_path, exclude_events)
+        self.windowed = "window_sec" in self.df.columns
         self.window_size = self.cfg["window"]["size"]
         self.stats = stats
         self.training = training
@@ -91,13 +116,15 @@ class IMUDataset(Dataset):
 
     def __getitem__(self, idx):
         row = self.df.iloc[idx]
-        sig = np.load(row["imu_path"])
+        sig, sampling_rate = _load_signal(
+            row, self.windowed, self.sampling_rate
+        )
         if sig.ndim != 2 or sig.shape[1] != self.num_sensor_channels:
             raise ValueError(
                 f"Expected IMU shape (T, {self.num_sensor_channels}) in "
                 f"{row['imu_path']}, got {sig.shape}"
             )
-        sig = transform_imu_features(sig, self.feature_set, self.sampling_rate)
+        sig = transform_imu_features(sig, self.feature_set, sampling_rate)
 
         if sig.shape[0] < self.window_size:
             pad = np.zeros((self.window_size - sig.shape[0], sig.shape[1]),
@@ -145,8 +172,13 @@ def compute_stats(manifest_path: str, feature_set: str = "raw",
 
     # Sample 200 clip để tính nhanh
     sample = df.sample(n=min(200, len(df)), random_state=42)
-    sigs = [transform_imu_features(np.load(p), feature_set, sampling_rate)
-            for p in sample["imu_path"].tolist()]
+    windowed = "window_sec" in sample.columns
+    sigs = []
+    for _, row in sample.iterrows():
+        signal, row_rate = _load_signal(row, windowed, sampling_rate)
+        sigs.append(transform_imu_features(
+            signal, feature_set, row_rate if windowed else sampling_rate
+        ))
     all_sig = np.concatenate(sigs, axis=0)
 
     return {"mu": all_sig.mean(axis=0).astype(np.float32),

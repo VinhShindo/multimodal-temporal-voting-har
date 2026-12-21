@@ -2,7 +2,7 @@
 
 ## Tóm tắt
 
-Hệ thống Nhận dạng hoạt động người (Human Activity Recognition, HAR) được trình bày trong tài liệu này tích hợp ba nguồn dữ liệu: video RGB, chuỗi khung xương (skeleton) và tín hiệu quán tính (IMU). Các mô hình đơn phương thức (unimodal) được huấn luyện độc lập, sau đó dự đoán được căn chỉnh theo `clip_id` và kết hợp thông qua voting xác suất hoặc attention-based fusion. Hệ thống bao gồm các công cụ phân tích dữ liệu (EDA), xử lý dữ liệu, huấn luyện và benchmark.
+Hệ thống Nhận dạng hoạt động người (Human Activity Recognition, HAR) được trình bày trong tài liệu này tích hợp ba nguồn dữ liệu: video RGB, chuỗi khung xương (skeleton) và tín hiệu quán tính (IMU). Các encoder đơn phương thức trích xuất đặc trưng thời gian; feature-level FTMT fusion học cách kết hợp chúng. Hệ thống bao gồm EDA, xử lý dữ liệu, huấn luyện, benchmark và continuous inference.
 
 ## 1. Giới thiệu
 
@@ -11,23 +11,19 @@ Nhận dạng hoạt động từ một phương thức đơn lẻ thường g�
 - **Skeleton:** Mô tả cấu trúc khớp và chuyển động cơ thể.
 - **IMU:** Ghi nhận tín hiệu gia tốc đeo trên cơ thể.
 
-Mục tiêu của hệ thống là xây dựng pipeline thực nghiệm hoàn chỉnh từ manifest dữ liệu, EDA, huấn luyện mô hình từng phương thức đến fusion có kiểm soát dự đoán in-sample. Các kết quả benchmark clip-level được báo cáo theo từng protocol và modality.
+Mục tiêu của hệ thống là xây dựng pipeline thực nghiệm từ manifest dữ liệu, EDA, huấn luyện encoder từng phương thức đến feature-level fusion và continuous inference. Các benchmark clip-level được báo cáo theo từng protocol và modality.
 
 ## 2. Kiến trúc hệ thống
 
 ![Sơ đồ kiến trúc tổng thể](docs/system_architecture.png)
 
-Kiến trúc hệ thống bao gồm ba nhánh độc lập tương ứng với ba phương thức (RGB, IMU, Skeleton). Mỗi nhánh thực hiện trích xuất đặc trưng và đưa ra dự đoán xác suất cho các lớp. Các dự đoán xác suất được kết hợp ở mức quyết định (decision-level fusion), sau đó làm mượt theo thời gian, bỏ phiếu theo frame và gom thành các phân đoạn thời gian (temporal segments). Nhánh motion energy từ Skeleton tạo ra các boundary proposals hỗ trợ phân đoạn; đây là tín hiệu phụ, không thay thế dự đoán lớp.
+Kiến trúc hệ thống bao gồm ba encoder (RGB, IMU, Skeleton) trích xuất đặc trưng thời gian. FTMT căn chỉnh và kết hợp đặc trưng trước các prediction head. Continuous decoder làm mượt dự đoán theo thời gian, áp dụng hậu xử lý frame/segment và tạo các phân đoạn hành động; các bước hậu xử lý này không phải modality voting. Nhánh motion energy từ Skeleton có thể tạo boundary proposals hỗ trợ phân đoạn.
 
 **Biểu diễn toán học của kiến trúc:**
 
-Cho một mẫu đầu vào $x$, với mỗi phương thức $m \in \mathcal{M} = \{RGB, Skeleton, IMU\}$, mô hình tương ứng $f_m$ đưa ra phân phối xác suất lớp:
-$$ p_m(y | x_m) = \text{Softmax}(f_m(x_m; \theta_m)) $$
-Trong đó, $\theta_m$ là tham số của mô hình phương thức $m$, và $y \in \{1, \dots, C\}$ với $C = 35$ là số lớp hoạt động.
-
-Tại bước **Decision-level Fusion**, hệ thống kết hợp các xác suất từ các phương thức khả dụng $\mathcal{M}_{avail} \subseteq \mathcal{M}$ thông qua trung bình có trọng số:
-$$ P_{fused}(y | x) = \sum_{m \in \mathcal{M}_{avail}} \tilde{w}_m p_m(y | x_m) $$
-Trong đó, $\tilde{w}_m = w_m / \sum_{k \in \mathcal{M}_{avail}} w_k$ là trọng số chuẩn hóa (nếu $|\mathcal{M}_{avail}| = 3$ và dùng equal weights, $\tilde{w}_m = 1/3$).
+Với mỗi phương thức $m \in \mathcal{M}=\{RGB, Skeleton, IMU\}$, encoder $f_m$ trích xuất đặc trưng thời gian $h_m=f_m(x_m;\theta_m)$. FTMT căn chỉnh và kết hợp các đặc trưng khả dụng trước prediction head:
+$$ z = g(\{h_m\}_{m\in\mathcal{M}_{avail}}), \qquad P(y\mid x)=\text{Softmax}(q(z)) $$
+Trong đó, $g$ là hierarchical feature-fusion module, $q$ là prediction head, và $C=35$ là số lớp hoạt động. Continuous decoder xử lý các dự đoán theo timeline; frame/segment voting nếu dùng thuộc bước hậu xử lý thời gian, không phải modality fusion.
 
 ## 3. Dữ liệu và thiết lập chia tập
 
@@ -37,7 +33,7 @@ Trong đó, $\tilde{w}_m = w_m / \sum_{k \in \mathcal{M}_{avail}} w_k$ là trọ
 
 Hệ thống thiết kế quy trình thu thập dữ liệu tham chiếu bao gồm: ghi video RGB (và depth nếu thiết bị hỗ trợ), trích xuất skeleton từ video, đồng thời ghi nhận tín hiệu accelerometer/gyroscope trên smartwatch. Các luồng dữ liệu được đồng bộ bằng timestamp và lưu thành các session đa phương thức. Hệ thống không ghép nối theo số thứ tự frame/sample do camera và IMU có tần số lấy mẫu khác nhau. Mỗi session lưu trữ chung subject/session ID và một bộ nhãn hoạt động; các annotation start/end/label được gắn trên timeline chung để tạo nhãn tương ứng cho từng phương thức.
 
-Quy trình này được thiết kế cho các phiên ghi dữ liệu mới, trong khi các benchmark hiện tại sử dụng dữ liệu MMAct có sẵn. Repository xử lý dữ liệu từ manifest mà không điều khiển trực tiếp camera hay smartwatch. Cụ thể, `scripts/01_process_data.py` đọc manifest train/val, chuẩn hóa skeleton từ pose JSON, làm sạch và resample IMU về 50 Hz từ `acc_watch_clip`, đồng thời kiểm tra hoặc trích xuất 16 frame RGB kích thước 112×112.
+Quy trình này được thiết kế cho các phiên ghi dữ liệu mới, trong khi các benchmark hiện tại sử dụng dữ liệu MMAct có sẵn. Repository xử lý dữ liệu từ manifest mà không điều khiển trực tiếp camera hay smartwatch. Cụ thể, `scripts/02_process_data.py` đọc manifest train/val, chuẩn hóa skeleton từ pose JSON, làm sạch và resample IMU về 50 Hz từ `acc_watch_clip`, đồng thời kiểm tra hoặc trích xuất 16 frame RGB kích thước 112×112.
 
 ### 3.1 Các lớp hoạt động
 
@@ -59,6 +55,32 @@ Mỗi protocol ghi manifest riêng cho RGB, skeleton và IMU, không yêu cầu 
 Đối với bốn protocol dẫn xuất, hệ thống sử dụng `class_id` để stratify, bật shuffle và dùng seed 42; fold đầu tiên là validation, bốn fold còn lại là train. Việc group theo tuple không đồng nghĩa với subject-disjoint, do subject có thể xuất hiện ở cả train và validation nếu các tuple group khác nhau.
 
 Kết quả audit của các manifest hiện tại chỉ ra rằng không phải tất cả protocol đều subject/event-independent. Với hai protocol nhóm theo subject+scene hoặc subject+camera, có 13 subject chung giữa train và validation; với hai protocol session, có 20 subject chung. Audit camera-based ghi nhận 4.744 event overlap ở `x_sub_view` và 4.109 ở `x_session_view`. Các con số này phản ánh đặc điểm của manifest snapshot hiện có; tên protocol không tự bảo đảm độc lập theo subject hay sự kiện vật lý.
+
+### 3.2.1 Benchmark trên untrimmed x-session
+
+Benchmark continuous dùng toàn bộ recording trong `data/processed/MMAct/continuous`, không dùng start/end của từng action để tạo input. Cửa sổ 5 giây trượt mỗi 0,5 giây được tạo theo timeline; 8 token trong mỗi cửa sổ nhận nhãn theo thời lượng overlap. Nhãn `background` có ID 35; annotation không ánh xạ hoặc token xung đột được mask bằng `-100`. Train/validation được giữ theo `source_split` và kiểm tra không trùng nhóm `(subject, scene, session)`. IMU validity-mask được cắt theo sampling rate của IMU; cửa sổ không có mask đầy đủ hoặc không có token hợp lệ bị loại. Summary của lần tạo manifest trước ghi nhận 233.608 train và 109.928 validation windows trên 463/234 session đủ modality; 9 session thiếu IMU bị bỏ qua. Các số này chưa được xác minh lại sau cleanup output. Đây là protocol `x_session_untrimmed`, không thay thế hoặc khẳng định tương đương sáu protocol trimmed ở trên. Manifest cũ tại `untrimmed_windows/x_session` được giữ nguyên nhưng là bản tạo trước khi sửa cách căn chỉnh IMU mask; các lệnh bên dưới dùng manifest đã căn chỉnh tại `untrimmed_windows/x_session_untrimmed`.
+
+```bash
+# Chỉ chạy 2 lệnh đầu nếu recording chưa được chuẩn bị.
+python scripts/13_prepare_untrimmed_continuous.py --split train
+python scripts/13_prepare_untrimmed_continuous.py --split val
+python scripts/14_prepare_untrimmed_windows.py \
+  --output-root data/processed/MMAct/untrimmed_windows/x_session_untrimmed_boundary_v2 \
+  --window-sec 5 --step-sec 0.5 --tokens 8
+python scripts/15_train_untrimmed_modalities.py \
+  --manifest-dir data/processed/MMAct/untrimmed_windows/x_session_untrimmed_boundary_v2 \
+  --modalities skeleton imu --seeds 42 43 44 \
+  --batch-size 256 --num-workers 8 --device cuda:0
+python scripts/15_train_untrimmed_modalities.py \
+  --manifest-dir data/processed/MMAct/untrimmed_windows/x_session_untrimmed_boundary_v2 \
+  --modalities rgb --seeds 42 43 44 \
+  --batch-size 8 --num-workers 4 --epochs 20 --device cuda:0 --share-rgb-loader
+python scripts/16_run_untrimmed_fusion_benchmark.py \
+  --manifest-dir data/processed/MMAct/untrimmed_windows/x_session_untrimmed_boundary_v2 \
+  --seeds 42 43 44 --batch-size 32 --device cuda:0
+```
+
+Manifest chỉ lưu chỉ mục thời gian và đường dẫn tới recording gốc; RGB frame, skeleton và IMU được đọc/cắt theo cửa sổ khi cần, không materialize các crop RGB hàng loạt. Lệnh RGB `--share-rgb-loader` giữ một bộ dataset/DataLoader cho cả ba seed, tránh dựng lại manifest và loader; các frame MP4 vẫn được đọc trong từng epoch. RGB untrimmed mặc định chạy tối đa 20 epoch (có thể override bằng `--epochs`); chỉ đánh giá validation sau train, bỏ lượt đánh giá lại toàn bộ train để tránh một lần decode video dư thừa. Trainer modality dùng `configs/classes_mmact_continuous.yaml` (35 action classes + background); benchmark feature-fusion dùng token labels từ cùng manifest. Kết quả mới được lưu trong `outputs/runs/untrimmed_x_session_fusion/untrimmed_fusion_results.csv`. Các output thí nghiệm cũ đã được dọn theo yêu cầu (chỉ giữ `outputs/eda`); bảng kết quả lịch sử trong tài liệu không còn checkpoint đi kèm.
 
 ### 3.3 Phân phối lớp
 
@@ -140,8 +162,8 @@ Các mô hình được so sánh dựa trên Accuracy, Macro-F1 và Weighted-F1.
 
 | Modality / backbone dùng tạo OOF | Cấu hình đầu vào và model | Epoch tối đa | Batch | Optimizer / LR | Workers / AMP | Regularization và lịch học | Early stopping |
 | :--- | :--- | ---: | ---: | :--- | :--- | :--- | :--- |
-| Skeleton [`ctrgcn_head`](outputs/runs/skeleton/20261115_081444_bench_20261115_064432_397213_ctrgcn_head/config.yaml) | 17 khớp, `rich`, 35 lớp; dropout 0,4; part-drop/drop-path 0,1; TF depth 2, heads 4 | 80 | 512 | AdamW / 0,001 | 16 / có | weight decay 0,0005; cosine warm-up 3 epoch; label smoothing 0,1; grad clip 3; EMA 0,999 | patience 15 |
-| IMU [`tcn`](outputs/runs/imu/20261114_192618_bench_20261114_191717_499781_tcn/config.yaml) | `gravity_jerk`, 10 kênh, 35 lớp | 100 | 256 | Adam / 0,001 | 16 / có | weight decay 0,0001; cosine scheduler | patience 10 |
+| Skeleton `ctrgcn_head` (run lịch sử; checkpoint đã dọn) | 17 khớp, `rich`, 35 lớp; dropout 0,4; part-drop/drop-path 0,1; TF depth 2, heads 4 | 80 | 512 | AdamW / 0,001 | 16 / có | weight decay 0,0005; cosine warm-up 3 epoch; label smoothing 0,1; grad clip 3; EMA 0,999 | patience 15 |
+| IMU `tcn` (run lịch sử; checkpoint đã dọn) | `gravity_jerk`, 10 kênh, 35 lớp | 100 | 256 | Adam / 0,001 | 16 / có | weight decay 0,0001; cosine scheduler | patience 10 |
 | RGB `mc3_18` | pretrained video model, 35 lớp; dropout 0,3 | 25 | 8 | AdamW / 0,00005 | 4 / có | weight decay 0,05; cosine warm-up 1 epoch; label smoothing 0,1 | patience 8 |
 
 Seed của benchmark/OOF là 42. Các run RGB đưa vào OOF được resume từ các checkpoint khác nhau; do đó, việc có cùng epoch cuối không đồng nghĩa với lịch sử optimizer giống nhau. Các cấu hình trong bảng là thiết lập tham chiếu của các run được chọn, không phải provenance đã xác minh cho mọi fold hoặc mọi run lịch sử.
@@ -373,7 +395,9 @@ Các kết quả dưới đây là benchmark validation cho từng nhánh dữ l
 
 ---
 
-## 7. Phương pháp fusion và giao thức OOF
+## 7. Phương pháp fusion và giao thức OOF (lưu trữ lịch sử)
+
+Các mục 7–8 bên dưới mô tả benchmark decision-level voting lịch sử. Mã voting và run outputs đã được gỡ theo đợt dọn dẹp ngày 2026-12-16; các số liệu trong tài liệu chỉ là bản ghi tham khảo, không phải kết quả có thể tái lập từ source hiện tại. Pipeline đang dùng là feature-level FTMT được mô tả tại mục 3.2.1 và các script benchmark 19/23.
 
 Sau khi benchmark và cố định các model đơn phương thức, xác suất đầu ra được căn chỉnh theo cùng `clip_id`. Các thí nghiệm bao gồm ba tổ hợp đôi và một tổ hợp ba phương thức; đồng thời chạy từng phương thức đơn làm baseline.
 
@@ -407,15 +431,16 @@ Các phương pháp E1--E7 trong một protocol được đánh giá trên cùng
 
 | Protocol | OOF fit clips | Validation clips | Kết quả chi tiết |
 | :--- | ---: | ---: | :--- |
-| `x_scene` | 3.143 | 1.207 | [results.csv](outputs/runs/fusion/20261125_152237_all_protocols_x_scene/results.csv) |
-| `x_view` | 5.240 | 3.439 | [results.csv](outputs/runs/fusion/20261125_220001_all_protocols_x_view/results.csv) |
-| `x_sub_scene` | 6.895 | 1.784 | [results.csv](outputs/runs/fusion/20261129_215324_all_protocols_x_sub_scene/results.csv) |
-| `x_sub_view` | 4.164 | 4.515 | [results.csv](outputs/runs/fusion/20261130_101841_all_protocols_x_sub_view/results.csv) |
-| `x_session_scene` | 6.910 | 1.769 | [results.csv](outputs/runs/fusion/20261125_152914_all_protocols_x_session_scene/results.csv) |
-| `x_session_view` | 4.549 | 4.130 | [results.csv](outputs/runs/fusion/20261201_204830_all_protocols_x_session_view/results.csv) |
+| `x_scene` | 3.143 | 1.207 | Lưu trữ lịch sử; run output đã xóa |
+| `x_view` | 5.240 | 3.439 | Lưu trữ lịch sử; run output đã xóa |
+| `x_sub_scene` | 6.895 | 1.784 | Lưu trữ lịch sử; run output đã xóa |
+| `x_sub_view` | 4.164 | 4.515 | Lưu trữ lịch sử; run output đã xóa |
+| `x_session_scene` | 6.910 | 1.769 | Lưu trữ lịch sử; run output đã xóa |
+| `x_session_view` | 4.549 | 4.130 | Lưu trữ lịch sử; run output đã xóa |
 
 ## 8. Kết quả fusion đầy đủ trên validation
 
+Các bảng dưới đây là số liệu decision-voting cũ, chỉ lưu tham khảo. Source fusion cũ và outputs tương ứng đã bị xóa; không dùng các số liệu này để mô tả pipeline đang có.
 Tất cả kết quả trong mục này sử dụng matched validation intersection theo từng protocol. Trong các ô là Accuracy / Macro-F1 / Weighted-F1 (A/M/W).
 
 ### Baseline đơn modality trên matched intersection
@@ -515,7 +540,7 @@ Lệnh trên cài PyTorch kèm runtime CUDA 12.8. Nếu dùng GPU NVIDIA khác, 
 python tools/prepare_mmact.py --split cross_view
 python tools/prepare_mmact.py --split cross_scene
 python tools/prepare_rgb_mmact.py
-python scripts/04_generate_protocol_manifests.py --seed 42 --upload-complete
+python scripts/01_generate_protocol_manifests.py --seed 42 --upload-complete
 ```
 
 Output nằm ở `data/processed/MMAct/manifests/protocols/<protocol>/`: `rgb/train.csv`, `skeleton/train.csv`, `imu/train.csv` và các file `val.csv` tương ứng. Dataset còn đang upload có thể chạy generator không kèm `--upload-complete` để tạo snapshot tạm; audit sẽ đánh dấu `INCOMPLETE`.
@@ -523,7 +548,7 @@ Output nằm ở `data/processed/MMAct/manifests/protocols/<protocol>/`: `rgb/tr
 ### 9.3 Chạy EDA
 
 ```bash
-python scripts/05_run_eda.py \
+python scripts/03_run_eda.py \
   --protocol x_sub_scene \
   --subset all \
   --manifest-dir data/processed/MMAct/manifests/protocols \
@@ -533,42 +558,55 @@ python scripts/05_run_eda.py \
 ### 9.4 Huấn luyện modality
 
 ```bash
-python scripts/13_benchmark_models.py \
+python scripts/08_benchmark_models.py \
   --modality skeleton --mode train --protocol x_view \
   --architectures ctrgcn_head \
   --manifest-dir data/processed/MMAct/manifests/protocols/x_view/skeleton
 
-python scripts/13_benchmark_models.py \
+python scripts/08_benchmark_models.py \
   --modality imu --mode train --protocol x_view \
   --architectures tcn \
   --manifest-dir data/processed/MMAct/manifests/protocols/x_view/imu
 
-python scripts/13_benchmark_models.py \
+python scripts/08_benchmark_models.py \
   --modality rgb --mode train --protocol x_view \
   --architectures mc3_18 \
   --epochs 25 \
   --manifest-dir data/processed/MMAct/manifests/protocols/x_view/rgb
 ```
 
-### 9.5 Sinh OOF và chạy fusion trên cả sáu protocol
+### 9.5 Huấn luyện và benchmark untrimmed feature fusion
 
 ```bash
-python scripts/17_run_all_protocol_fusion.py \
-  --protocol all \
-  --stage both \
-  --num-workers 8
+# Chỉ chạy 2 lệnh đầu nếu recording chưa được chuẩn bị.
+python scripts/13_prepare_untrimmed_continuous.py --split train
+python scripts/13_prepare_untrimmed_continuous.py --split val
+python scripts/14_prepare_untrimmed_windows.py \
+  --output-root data/processed/MMAct/untrimmed_windows/x_session_untrimmed_boundary_v2 \
+  --window-sec 5 --step-sec 0.5 --tokens 8
+
+python scripts/15_train_untrimmed_modalities.py \
+  --manifest-dir data/processed/MMAct/untrimmed_windows/x_session_untrimmed_boundary_v2 \
+  --modalities skeleton imu --seeds 42 43 44 \
+  --batch-size 256 --num-workers 8 --device cuda:0
+
+python scripts/15_train_untrimmed_modalities.py \
+  --manifest-dir data/processed/MMAct/untrimmed_windows/x_session_untrimmed_boundary_v2 \
+  --modalities rgb --seeds 42 43 44 \
+  --batch-size 4 --num-workers 8 --epochs 20 --device cuda:0 --share-rgb-loader
+
+python scripts/16_run_untrimmed_fusion_benchmark.py \
+  --manifest-dir data/processed/MMAct/untrimmed_windows/x_session_untrimmed_boundary_v2 \
+  --seeds 42 43 44 --batch-size 32 --device cuda:0
 ```
 
-Runner hỗ trợ chia làm hai lượt (ví dụ tạo OOF cho Skeleton/IMU trước, RGB sau). Trạng thái từng phương thức được lưu trong `oof_state.json`; `oof_summary.json` chỉ được ghi khi cả ba phương thức hoàn tất.
+Chạy liên tiếp theo thứ tự trên; skeleton/IMU hoàn tất trước RGB. RGB giữ chung DataLoader qua ba seed. Với untrimmed RGB, wrapper bật NVDEC, locality sampler và `spawn`: mỗi epoch tạo kế hoạch frame có seed; các window cùng video trong một batch gom frame index, loại index trùng, rồi giải mã/resize/normalize theo lô trên GPU. Các window của cùng video được gom thành một tensor trước khi chuyển một lần về CPU cho DataLoader, rồi gửi lên GPU khi train. Trainer giữ loss và prediction/label trên GPU trong epoch, chỉ đồng bộ khi tổng hợp metric cuối epoch. Train và validation được chạy luân phiên và giải phóng worker tương ứng giữa hai pha; có thể đặt batch/worker riêng bằng `batch_size`, `val_batch_size`, `train_num_workers` và `val_num_workers`. Nếu không có NVIDIA GPU/driver video, không bật `--nvdec` ở lệnh standalone. RGB mặc định tối đa 20 epoch và không chạy lượt full-evaluation train dư thừa sau train. Bước fusion cần checkpoint ba modality do các bước train tạo. Manifest dùng recording đầy đủ, không crop theo annotation. Continuous inference dùng checkpoint feature-fusion đã train:
 
 ```bash
-# Lượt 1: Skeleton và IMU
-python scripts/17_run_all_protocol_fusion.py \
-  --protocol all --stage oof --modalities skeleton imu \
-  --num-workers 8 --rgb-epochs 25 --allow-incomplete-audit
-
-# Lượt 2: RGB
-python scripts/17_run_all_protocol_fusion.py \
-  --protocol all --stage oof --modalities rgb \
-  --num-workers 8 --rgb-epochs 25 --allow-incomplete-audit
+python scripts/17_run_continuous.py \
+  --fusion-checkpoint outputs/runs/untrimmed_x_session_fusion/hierarchical_fusion/<run>/best.pt \
+  --source-split val --device cuda:0
+python scripts/18_eval_continuous.py \
+  --run-dir outputs/runs/continuous/<run> \
+  --source-split val
 ```

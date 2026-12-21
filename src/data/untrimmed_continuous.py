@@ -192,8 +192,9 @@ def read_annotation_segments(
 
 
 def parse_annotation_time(value: str) -> datetime:
+    value = value.strip().strip("\x7f").strip()
     try:
-        return datetime.strptime(value.strip(), "%Y/%m/%d %H:%M:%S.%f")
+        return datetime.strptime(value, "%Y/%m/%d %H:%M:%S.%f")
     except ValueError as error:
         raise ValueError(f"Unsupported annotation timestamp: {value!r}") from error
 
@@ -255,6 +256,7 @@ def align_sensor_to_video(
     duration_sec: float,
     target_hz: float = 50.0,
     coverage_tolerance_sec: float = 0.5,
+    allow_partial_coverage: bool = False,
 ) -> tuple[np.ndarray, np.ndarray, dict]:
     """Return resampled IMU, a validity mask, and alignment statistics."""
     if signal.ndim != 2 or signal.shape[1] != 3:
@@ -267,12 +269,15 @@ def align_sensor_to_video(
     relative_times = sensor_times_sec + (sensor_origin - video_start).total_seconds()
     start_coverage = float(relative_times[0])
     end_coverage = float(relative_times[-1])
-    if start_coverage > coverage_tolerance_sec:
+    if not allow_partial_coverage and start_coverage > coverage_tolerance_sec:
         raise ValueError(
             f"IMU starts {start_coverage:.2f}s after video; "
             f"allowed {coverage_tolerance_sec:.2f}s"
         )
-    if end_coverage < duration_sec - coverage_tolerance_sec:
+    if (
+        not allow_partial_coverage
+        and end_coverage < duration_sec - coverage_tolerance_sec
+    ):
         raise ValueError(
             f"IMU ends {duration_sec - end_coverage:.2f}s before video end; "
             f"allowed {coverage_tolerance_sec:.2f}s"

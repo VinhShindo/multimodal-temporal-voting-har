@@ -21,6 +21,15 @@ class MC3_18Classifier(nn.Module):
         x = x.permute(0, 2, 1, 3, 4).contiguous()
         return self.model(x)
 
+    def extract_features(self, x):
+        x = x.permute(0, 2, 1, 3, 4).contiguous()
+        features = self.model.stem(x)
+        features = self.model.layer1(features)
+        features = self.model.layer2(features)
+        features = self.model.layer3(features)
+        features = self.model.layer4(features)
+        return features.mean(dim=(-1, -2)).transpose(1, 2)
+
 
 class MC3_18TemporalPyramidClassifier(nn.Module):
     """MC3-18 with a classifier head that preserves coarse temporal phases."""

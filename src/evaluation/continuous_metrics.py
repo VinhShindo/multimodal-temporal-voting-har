@@ -2,6 +2,13 @@
 import numpy as np
 
 
+def resolve_session_fps(metadata, override=None):
+    fps = float(override if override is not None else metadata.get("fps", 30.0))
+    if not np.isfinite(fps) or fps <= 0:
+        raise ValueError(f"Invalid session FPS: {fps}")
+    return fps
+
+
 def frame_wise_accuracy(
     pred_segs, gt_segs, duration, fps=30.0, ignored_intervals=None
 ):
@@ -192,7 +199,14 @@ def load_gt_segments(annotation_csv):
     import pandas as pd
     from src.postprocess.linking import Segment
     df = pd.read_csv(annotation_csv)
+    class_name_column = "class_name" if "class_name" in df.columns else "label"
+    required = {"start_sec", "end_sec", "class_id", class_name_column}
+    missing = required - set(df.columns)
+    if missing:
+        raise ValueError(
+            f"Missing annotation columns in {annotation_csv}: {sorted(missing)}"
+        )
     return [Segment(start=float(r["start_sec"]), end=float(r["end_sec"]),
                     class_id=int(r["class_id"]),
-                    class_name=r.get("class_name", r.get("label", "")))
+                    class_name=r[class_name_column])
             for _, r in df.iterrows()]

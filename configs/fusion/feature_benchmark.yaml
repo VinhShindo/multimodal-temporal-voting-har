@@ -1,0 +1,56 @@
+﻿# Controlled feature-level fusion experiments. Selected modality benchmark
+# checkpoints are passed explicitly to scripts/10_benchmark_feature_fusion.py.
+protocol: x_view
+seeds: [42, 43, 44]
+features:
+  dimension: 256
+  temporal_tokens: 8
+  modalities: [rgb, skeleton, imu]
+training:
+  epochs: 40
+  batch_size: 8
+  optimizer: AdamW
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  auxiliary_loss_weight: 0.2
+  gate_warmup_epochs: 5
+  early_stopping_metric: val_macro_f1
+  patience: 8
+  backbones_frozen: true
+backbones:
+  architectures:
+    skeleton: [ctrgcn_head]
+    imu: [tcn]
+    rgb: [mc3_18]
+benchmark:
+  core_variants:
+    - A0
+    - A1
+    - A2
+    - A3
+    - T0
+    - T1
+    - T2
+    - T3
+    - M0
+    - M1
+    - M2
+    - F0
+    - F1
+    - F2
+    - F3
+    - F4
+    - F5
+    - R0
+    - R1
+    - R2
+  ablations: []
+  robustness_variants: [C7, D3, D4, D7]
+  selected_temporal_operator: self
+  selected_modality_operator: self
+  residual_base_operator: quality_gate
+  extensions: [X1, X2, X3, X4, X5]
+  feature_level_script: scripts/10_benchmark_feature_fusion.py
+output:
+  root: outputs/runs/fusion_benchmark
+

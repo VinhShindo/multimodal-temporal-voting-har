@@ -15,6 +15,7 @@ transformers>=4.45
 # Video
 decord>=0.6.0; python_version < "3.13"
 opencv-python>=4.8
+PyNvVideoCodec>=3.0; sys_platform == "linux" and platform_machine == "x86_64"
 Pillow>=10.0
 
 # Utils

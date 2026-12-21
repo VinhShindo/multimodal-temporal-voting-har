@@ -1,0 +1,14 @@
+{
+  "42": {
+    "skeleton": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261217_193228_x_session_untrimmed_seed42",
+    "imu": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261218_051443_x_session_untrimmed_seed42"
+  },
+  "43": {
+    "skeleton": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261218_053054_x_session_untrimmed_seed43",
+    "imu": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261218_154435_x_session_untrimmed_seed43"
+  },
+  "44": {
+    "skeleton": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261218_160229_x_session_untrimmed_seed44",
+    "imu": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261219_022817_x_session_untrimmed_seed44"
+  }
+}

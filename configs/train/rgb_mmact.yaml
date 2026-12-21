@@ -11,10 +11,12 @@ model:
 train:
   epochs: 50                   # 30 → 1 (verify)
   # Low-VRAM profile: target roughly 10 GiB on the heaviest video backbones.
-  batch_size: 4
+  batch_size: 16
+  val_batch_size: 32
   # RGB batches are large after decoding to float32; too many workers can
   # multiply prefetched batch RAM even when the frame cache is disk-backed.
-  num_workers: 4
+  num_workers: 2
+  val_num_workers: 2
   # Do not preload all decoded clips; this can consume tens of GiB of RAM.
   cache_in_memory: false
   # Keep only a few disk-backed NPY mmap handles per worker. The full RGB

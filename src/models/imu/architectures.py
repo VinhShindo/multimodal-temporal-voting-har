@@ -86,8 +86,11 @@ class IMUTCN(BaseModel):
         ])
         self.head = nn.Sequential(nn.Dropout(dropout), nn.Linear(64, num_classes))
 
+    def extract_features(self, x):
+        return self.blocks(self.stem(x)).transpose(1, 2)
+
     def forward(self, x):
-        h = self.blocks(self.stem(x)).mean(dim=-1)
+        h = self.extract_features(x).mean(dim=1)
         return self.head(h)
 
 

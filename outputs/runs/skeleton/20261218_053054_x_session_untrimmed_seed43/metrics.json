@@ -1,0 +1,19 @@
+{
+  "val": {
+    "accuracy": 0.8222199985445019,
+    "f1_macro": 0.7812224137983181,
+    "f1_weighted": 0.8228561486754731,
+    "precision_macro": 0.743335249437933,
+    "recall_macro": 0.8272948788885102,
+    "num_samples": 109928
+  },
+  "train": {
+    "accuracy": 0.9253664258073354,
+    "f1_macro": 0.9016573846204271,
+    "f1_weighted": 0.9266271104707288,
+    "precision_macro": 0.827720480060128,
+    "recall_macro": 0.9964387252136141,
+    "num_samples": 233608
+  },
+  "tta": false
+}

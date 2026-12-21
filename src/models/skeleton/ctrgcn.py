@@ -400,6 +400,10 @@ class CTRGCNPart(nn.Module):
         out = self.fc(self.dropout(feat))
         return (out, feat) if return_feat else out
 
+    def extract_features(self, x):
+        """Return the temporal backbone sequence as (B,T,C)."""
+        return self.backbone(x).mean(dim=-1).transpose(1, 2)
+
 
 # ============================================================
 # Factory

@@ -3,6 +3,7 @@ import numpy as np
 
 from src.postprocess.linking import Segment, link_segments
 from src.postprocess.removing import remove_short
+from src.postprocess.smoothing import smooth_probs
 
 
 # Sentinel class — đánh dấu frame không phải action
@@ -178,6 +179,39 @@ def refine_segments_by_voting(segments, preds, fps=30.0,
     return refined
 
 
+def refine_segments_by_frame_probabilities(
+    segments,
+    frame_probabilities,
+    fps,
+    class_names,
+    background_class_id,
+):
+    if not segments:
+        return segments
+    refined = []
+    frame_count = len(frame_probabilities)
+    for segment in segments:
+        first = max(0, int(np.floor(segment.start * fps)))
+        last = min(frame_count, int(np.ceil(segment.end * fps)))
+        if last <= first:
+            refined.append(segment)
+            continue
+        scores = frame_probabilities[first:last].mean(axis=0).copy()
+        scores[background_class_id] = -np.inf
+        class_id = int(scores.argmax())
+        refined.append(Segment(
+            start=segment.start,
+            end=segment.end,
+            class_id=class_id,
+            class_name=(
+                class_names[class_id]
+                if 0 <= class_id < len(class_names) else str(class_id)
+            ),
+            confidence=float(scores[class_id]),
+        ))
+    return refined
+
+
 def refine_segment_edges(segments, boundary_intervals, tolerance_sec=0.0):
     """Snap segment edges to nearby motion-boundary edges without hard gating."""
     if not segments or not boundary_intervals or tolerance_sec <= 0:
@@ -213,6 +247,69 @@ def refine_segment_edges(segments, boundary_intervals, tolerance_sec=0.0):
             confidence=segment.confidence,
         ))
     return refined
+
+
+def run_frame_probability_postprocess(
+    frame_probabilities,
+    covered_frames,
+    class_names,
+    duration,
+    fps,
+    background_class_id,
+    gap_mask=None,
+    smooth_kernel=1,
+    t_avg=0.0,
+    min_duration=0.3,
+    conf_threshold=0.0,
+    boundary_intervals=None,
+    boundary_tolerance_sec=0.0,
+):
+    probabilities = np.asarray(frame_probabilities, dtype=np.float32)
+    covered = np.asarray(covered_frames, dtype=bool)
+    frame_count = int(round(duration * fps))
+    if (probabilities.ndim != 2 or probabilities.shape !=
+            (frame_count, len(class_names))):
+        raise ValueError(
+            f"Expected frame probabilities {(frame_count, len(class_names))}, "
+            f"got {probabilities.shape}"
+        )
+    if covered.shape != (frame_count,):
+        raise ValueError(
+            f"Expected frame coverage {(frame_count,)}, got {covered.shape}"
+        )
+    if not np.isfinite(probabilities).all():
+        raise ValueError("Frame probabilities contain non-finite values")
+    if not 0 <= background_class_id < len(class_names):
+        raise ValueError("background_class_id is outside the probability classes")
+    if not 0.0 <= conf_threshold <= 1.0:
+        raise ValueError("conf_threshold must be between 0 and 1")
+    if fps <= 0 or duration <= 0:
+        raise ValueError("fps and duration must be positive")
+
+    if smooth_kernel > 1:
+        probabilities = smooth_probs(probabilities, kernel=smooth_kernel)
+    labels = probabilities.argmax(axis=1).astype(np.int32)
+    confidence = probabilities.max(axis=1)
+    labels[~covered | (confidence < conf_threshold)] = NO_ACTION_ID
+    labels[labels == background_class_id] = NO_ACTION_ID
+    if gap_mask is not None:
+        gap_mask = np.asarray(gap_mask, dtype=bool)
+        if gap_mask.shape != (frame_count,):
+            raise ValueError(f"Expected gap mask {(frame_count,)}, got {gap_mask.shape}")
+        labels[gap_mask] = NO_ACTION_ID
+
+    segments = frame_labels_to_segments(
+        labels, fps=fps, class_names=class_names,
+        min_duration_sec=min_duration,
+    )
+    segments = refine_segments_by_frame_probabilities(
+        segments, probabilities, fps, class_names, background_class_id
+    )
+    segments = refine_segment_edges(
+        segments, boundary_intervals, tolerance_sec=boundary_tolerance_sec
+    )
+    segments = link_segments(segments, t_avg=min(t_avg, 0.5))
+    return remove_short(segments, min_duration=min_duration)
 
 
 # ============================================================

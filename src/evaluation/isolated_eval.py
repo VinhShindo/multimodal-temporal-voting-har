@@ -4,7 +4,7 @@ Evaluation đầy đủ cho isolated recognition.
 - Per-class F1 → CSV
 - Classification report (sklearn) → TXT
 - Confusion matrix: counts + normalized → PNG
-- Save probabilities NPY để dùng cho fusion
+- Save validation probabilities for evaluation
 """
 import json
 from pathlib import Path
@@ -235,7 +235,6 @@ def full_evaluation(model, train_loader, val_loader, class_names: list,
                     out_dir, device: str = "cuda",
                     collect_train: bool = True,
                     tta: bool = False,              # ★ NEW
-                    train_clip_ids=None,
                     log_fn=None) -> dict:
     def log(msg):
         if log_fn:
@@ -266,18 +265,9 @@ def full_evaluation(model, train_loader, val_loader, class_names: list,
     train_metrics = None
     if collect_train:
         log("  Collecting train predictions...")
-        tr_probs, tr_preds, tr_labels = collect_predictions(
+        _, tr_preds, tr_labels = collect_predictions(
             model, train_loader, device, tta=False)
         train_metrics = compute_metrics(tr_labels, tr_preds, num_classes)
-        np.save(out_dir / "train_probs.npy", tr_probs.astype(np.float32))
-        np.save(out_dir / "train_labels.npy", tr_labels.astype(np.int64))
-        if train_clip_ids is not None:
-            train_clip_ids = np.asarray(train_clip_ids)
-            if len(train_clip_ids) != len(tr_probs):
-                raise ValueError(
-                    "train_clip_ids length does not match train predictions: "
-                    f"{len(train_clip_ids)} != {len(tr_probs)}")
-            np.save(out_dir / "train_clip_ids.npy", train_clip_ids)
 
         tr_dir = out_dir / "train"
         tr_dir.mkdir(exist_ok=True)

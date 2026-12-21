@@ -117,6 +117,7 @@ class SkeletonDataset(Dataset):
         df = df[df["skeleton_path"].notna() & (df["skeleton_path"] != "")].copy()
         df["class_id"] = df["class_id"].astype(int)
         self.df = df.reset_index(drop=True)
+        self.windowed = "window_sec" in self.df.columns
 
         self.paths = self.df["skeleton_path"].tolist()
         self.labels = self.df["class_id"].values.astype(np.int64)
@@ -145,7 +146,7 @@ class SkeletonDataset(Dataset):
 
         # Cache toàn bộ NPY vào RAM (nhỏ: vài trăm MB) → bỏ I/O mỗi lần __getitem__
         self._cache = None
-        if cache:
+        if cache and not self.windowed:
             self._cache = [self._load(p) for p in self.paths]
 
     @staticmethod
@@ -157,7 +158,28 @@ class SkeletonDataset(Dataset):
         return len(self.paths)
 
     def __getitem__(self, idx):
-        kps = self._cache[idx] if self._cache is not None else self._load(self.paths[idx])
+        if self.windowed:
+            row = self.df.iloc[idx]
+            sequence = np.load(self.paths[idx], mmap_mode="r")
+            duration = float(row["duration_sec"])
+            start = float(row["start_sec"])
+            end = float(row["end_sec"])
+            if duration <= 0 or end <= start:
+                raise ValueError(f"Invalid continuous skeleton window: {row['clip_id']}")
+            start_idx = max(0, min(int(np.floor(start / duration * len(sequence))),
+                                   len(sequence) - 1))
+            end_idx = max(start_idx + 1, min(
+                int(np.ceil(end / duration * len(sequence))), len(sequence)
+            ))
+            kps = np.nan_to_num(
+                np.asarray(sequence[start_idx:end_idx]),
+                nan=0.0, posinf=0.0, neginf=0.0,
+            ).astype(np.float32, copy=False)
+        else:
+            kps = (
+                self._cache[idx]
+                if self._cache is not None else self._load(self.paths[idx])
+            )
 
         if self.augment:
             if self.spatial_mode == "xyz":

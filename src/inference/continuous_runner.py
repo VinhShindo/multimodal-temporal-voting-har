@@ -11,10 +11,16 @@ import numpy as np
 from tqdm import tqdm
 
 from src.inference.sliding_window import generate_windows
-from src.inference.predictor import ContinuousPredictor, fuse_probs
-from src.inference.boundary import detect_boundaries, merge_nearby
-from src.postprocess.smoothing import smooth_probs
-from src.postprocess.pipeline import predictions_to_segments, run_postprocess
+from src.inference.predictor import ContinuousPredictor
+from src.inference.continuous_decoder import (
+    aggregate_to_frames,
+    decode_token_boundary_scores,
+)
+from src.postprocess.pipeline import (
+    NO_ACTION_ID,
+    frame_labels_to_segments,
+    run_frame_probability_postprocess,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 MINIMUM_IMU_VALID_FRACTION = 0.8
@@ -36,6 +42,34 @@ def has_existing_output_session(session_dir, output_root, active_log=None):
         if "]" in line and line.split("]", 1)[1].strip() == session_name:
             return True
     return False
+
+
+def select_sessions_by_source_split(session_dirs, source_split):
+    session_dirs = [Path(path) for path in session_dirs]
+    if source_split == "all":
+        return session_dirs
+    if source_split not in {"train", "val"}:
+        raise ValueError("source_split must be 'train', 'val', or 'all'")
+
+    selected = []
+    for session_dir in session_dirs:
+        metadata_path = session_dir / "metadata.json"
+        if not metadata_path.is_file():
+            raise FileNotFoundError(f"Missing session metadata: {metadata_path}")
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        actual_split = metadata.get("source_split")
+        if actual_split not in {"train", "val"}:
+            raise ValueError(
+                f"Session {session_dir} has invalid source_split {actual_split!r}"
+            )
+        if actual_split == source_split:
+            selected.append(session_dir)
+
+    if not selected:
+        raise ValueError(
+            f"No prepared sessions found for source split {source_split!r}"
+        )
+    return selected
 
 
 class LazyVideoReader:
@@ -171,13 +205,12 @@ def run_continuous(
     step_sec=0.5,
     fps=30.0,
     imu_hz=50.0,
-    fusion_weights=None,
-    use_boundary=True,
-    smooth_kernel=3,
-    t_avg=2.0,
-    min_duration=1.0,
+    smooth_kernel=5,
+    t_avg=0.8,
+    min_duration=0.3,
     conf_threshold=0.0,
-    boundary_refine_tolerance=0.0,
+    boundary_threshold=0.5,
+    boundary_refine_tolerance=0.3,
     log_fn=None,
     batch_size=1,
 ):
@@ -186,6 +219,13 @@ def run_continuous(
 
     if not isinstance(batch_size, int) or isinstance(batch_size, bool) or batch_size < 1:
         raise ValueError("Inference batch size must be a positive integer")
+    background_ids = [
+        index for index, name in enumerate(class_names)
+        if str(name).strip().lower() == "background"
+    ]
+    if len(background_ids) != 1:
+        raise ValueError("Continuous class names must contain one background class")
+    background_class_id = background_ids[0]
 
     session_dir = Path(session_dir)
     metadata_path = session_dir / "metadata.json"
@@ -383,39 +423,31 @@ def run_continuous(
                     )
                 rgb_batch.append(rgb_window)
 
-            batch_probabilities = {
-                "skeleton": predictor.predict_skeleton_batch(
-                    skeleton_batch, already_normalized=not has_raw_skeleton
-                ),
-                "imu": predictor.predict_imu_batch(imu_batch),
-                "rgb": predictor.predict_rgb_batch(rgb_batch),
-            }
-            for modality, values in batch_probabilities.items():
-                if len(values) != len(window_batch):
-                    raise RuntimeError(
-                        f"{modality} predictor returned {len(values)} results for "
-                        f"a batch of {len(window_batch)} windows"
-                    )
-                missing_modality_windows[modality] += sum(
-                    value is None for value in values
+            for index in range(len(window_batch)):
+                missing_modality_windows["skeleton"] += int(
+                    skeleton_batch[index] is None
                 )
-
+                missing_modality_windows["imu"] += int(imu_batch[index] is None)
+                missing_modality_windows["rgb"] += int(rgb_batch[index] is None)
+            batch_predictions = predictor.predict_hierarchical_batch(
+                skeleton_batch,
+                imu_batch,
+                rgb_batch,
+                already_normalized_skeleton=not has_raw_skeleton,
+            )
             for index, window in enumerate(window_batch):
-                probabilities = {
-                    modality: values[index]
-                    for modality, values in batch_probabilities.items()
-                }
-                fused = fuse_probs(probabilities, fusion_weights)
-                if fused is None:
+                prediction = batch_predictions[index]
+                if prediction is None:
                     raise RuntimeError(
-                        f"No modality produced a prediction for window "
+                        f"No modality produced a usable feature window "
                         f"{window.window_id} in {session_dir}"
                     )
                 window_records.append({
                     "window_id": window.window_id,
                     "start": window.start,
                     "end": window.end,
-                    "probs": fused,
+                    "token_probs": prediction["token_probs"],
+                    "boundary_probs": prediction["boundary_probs"],
                 })
     finally:
         if video_reader is not None:
@@ -429,37 +461,20 @@ def run_continuous(
     for modality, missing_count in missing_modality_windows.items():
         if missing_count:
             log(
-                f"  {modality.capitalize()} omitted from "
-                f"{missing_count}/{len(windows)} windows; fusion renormalized "
-                "over available modalities"
+                f"  {modality.capitalize()} unavailable in "
+                f"{missing_count}/{len(windows)} windows; feature-level fusion "
+                "masks those modality features"
             )
 
     if not window_records:
         raise RuntimeError(f"No inference windows produced for {session_dir}")
 
-    window_probs_raw = np.stack([record["probs"] for record in window_records])
-    probs_all = window_probs_raw.copy()
-    if smooth_kernel > 1:
-        probs_all = smooth_probs(probs_all, kernel=smooth_kernel)
-
-    predictions = []
-    for index, record in enumerate(window_records):
-        class_id = int(probs_all[index].argmax())
-        predictions.append({
-            "window_id": record["window_id"],
-            "start": record["start"],
-            "end": record["end"],
-            "class_id": class_id,
-            "confidence": float(probs_all[index, class_id]),
-        })
-
-    raw_segments = predictions_to_segments(predictions, class_names)
-    boundaries = []
-    if use_boundary and skeleton is not None and skeleton_has_confidence:
-        boundaries = merge_nearby(
-            detect_boundaries(skeleton, fps=fps, percentile=75.0),
-            max_gap_sec=0.3,
-        )
+    frame_probabilities, covered_frames = aggregate_to_frames(
+        window_records, duration, fps, len(class_names)
+    )
+    boundaries = decode_token_boundary_scores(
+        window_records, threshold=boundary_threshold
+    )
 
     gap_mask = None
     if skeleton is not None and skeleton_has_confidence:
@@ -470,25 +485,45 @@ def run_continuous(
             axis=1,
         )
         gap_mask = ~has_pose
-    final_segments = run_postprocess(
-        predictions,
+    raw_labels = frame_probabilities.argmax(axis=1).astype(np.int32)
+    raw_labels[~covered_frames] = NO_ACTION_ID
+    raw_labels[raw_labels == background_class_id] = NO_ACTION_ID
+    raw_segments = frame_labels_to_segments(
+        raw_labels, fps=fps, class_names=class_names, min_duration_sec=0.0
+    )
+    final_segments = run_frame_probability_postprocess(
+        frame_probabilities,
+        covered_frames,
         class_names,
+        background_class_id=background_class_id,
         duration=duration,
         fps=fps,
-        num_classes=len(class_names),
         gap_mask=gap_mask,
-        smooth_kernel=0,
+        smooth_kernel=smooth_kernel,
         t_avg=t_avg,
         min_duration=min_duration,
         conf_threshold=conf_threshold,
         boundary_intervals=boundaries,
         boundary_tolerance_sec=boundary_refine_tolerance,
-        use_refinement=True,
     )
     return {
-        "windows": predictions,
-        "window_probs": probs_all,
-        "window_probs_raw": window_probs_raw,
+        "windows": [
+            {
+                "window_id": record["window_id"],
+                "start": record["start"],
+                "end": record["end"],
+                "token_count": len(record["token_probs"]),
+            }
+            for record in window_records
+        ],
+        "token_probabilities": np.stack([
+            record["token_probs"] for record in window_records
+        ]),
+        "boundary_probabilities": np.stack([
+            record["boundary_probs"] for record in window_records
+        ]),
+        "frame_probabilities": frame_probabilities,
+        "covered_frames": covered_frames,
         "boundaries": boundaries,
         "segments_raw": raw_segments,
         "segments_final": final_segments,

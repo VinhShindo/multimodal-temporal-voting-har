@@ -1,3 +1,5 @@
+> **Tài liệu tham khảo lịch sử:** Nội dung này mô tả đề xuất voting ban đầu, không phải workflow/source hiện tại. Pipeline hiện tại dùng hierarchical feature-level fusion; frame/segment voting chỉ còn ở temporal post-processing.
+
 Đúng hướng. Nếu lấy **CoboGesture làm khung phương pháp chính**, nhưng mở rộng từ RGB/Skeleton thành **RGB + Skeleton + IMU**, thì nên xây dựng hệ thống theo kiểu:
 
 > **Huấn luyện riêng từng modality → chuẩn hóa đầu ra về cùng một không gian lớp + timestamp → kết hợp bằng voting → temporal post-processing → đánh giá isolated và continuous.**

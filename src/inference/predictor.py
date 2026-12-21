@@ -166,6 +166,7 @@ class ContinuousPredictor:
         classes_path: Path | str = "configs/classes_mmact.yaml",
         imu_config_path: Path | str = "configs/data/imu_mmact.yaml",
         rgb_config_path: Path | str = "configs/data/rgb_mmact.yaml",
+        fusion_checkpoint: Path | str | None = None,
     ) -> None:
         if device.startswith("cuda") and not torch.cuda.is_available():
             raise RuntimeError(
@@ -212,6 +213,10 @@ class ContinuousPredictor:
                 f"Selected models use different protocols: {sorted(protocols)}"
             )
         self.protocol = protocols.pop()
+        self.fusion_model = None
+        self.fusion_metadata = None
+        if fusion_checkpoint is not None:
+            self._load_hierarchical_fusion(Path(fusion_checkpoint))
 
     @classmethod
     def from_benchmark_results(
@@ -242,6 +247,134 @@ class ContinuousPredictor:
         predictor = cls(run_dirs=run_dirs, device=device, **kwargs)
         predictor.checkpoint_selection = selections
         return predictor
+
+    @classmethod
+    def from_fusion_checkpoint(
+        cls,
+        fusion_checkpoint: Path | str,
+        device: str = "cuda",
+        **kwargs,
+    ) -> "ContinuousPredictor":
+        checkpoint_path = Path(fusion_checkpoint).expanduser().resolve()
+        if not checkpoint_path.is_file():
+            raise FileNotFoundError(
+                f"Fusion checkpoint does not exist: {checkpoint_path}"
+            )
+        config_path = checkpoint_path.parent / "config.yaml"
+        if not config_path.is_file():
+            raise FileNotFoundError(
+                f"Fusion run config does not exist: {config_path}"
+            )
+        config = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+        run_dirs = config.get("backbone_runs")
+        if not isinstance(run_dirs, dict) or set(MODALITIES) - set(run_dirs):
+            raise ValueError(
+                f"Fusion config must contain backbone_runs for {MODALITIES}: "
+                f"{config_path}"
+            )
+        resolved_runs = {}
+        for modality in MODALITIES:
+            run_dir = Path(run_dirs[modality]).expanduser()
+            if not run_dir.is_absolute():
+                run_dir = PROJECT_ROOT / run_dir
+            resolved_runs[modality] = run_dir.resolve()
+        for argument, config_key, fallback in (
+            ("classes_path", "classes_cfg", "configs/classes_mmact.yaml"),
+            ("imu_config_path", "imu_data_cfg", "configs/data/imu_mmact.yaml"),
+            ("rgb_config_path", "rgb_data_cfg", "configs/data/rgb_mmact.yaml"),
+        ):
+            if argument not in kwargs:
+                configured_path = Path(config.get(config_key, fallback)).expanduser()
+                if not configured_path.is_absolute():
+                    configured_path = PROJECT_ROOT / configured_path
+                kwargs[argument] = configured_path
+        predictor = cls(
+            run_dirs=resolved_runs,
+            device=device,
+            fusion_checkpoint=checkpoint_path,
+            **kwargs,
+        )
+        predictor.checkpoint_selection = {
+            modality: {
+                "source": "fusion_checkpoint",
+                "run_dir": str(run_dir),
+            }
+            for modality, run_dir in resolved_runs.items()
+        }
+        return predictor
+
+    def _load_hierarchical_fusion(self, checkpoint_path: Path) -> None:
+        checkpoint = torch.load(
+            checkpoint_path, map_location="cpu", weights_only=False
+        )
+        if checkpoint.get("fusion_version") != 2:
+            raise ValueError(
+                f"Unsupported feature-fusion checkpoint: {checkpoint_path}"
+            )
+        config_path = checkpoint_path.parent / "config.yaml"
+        config = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+        self.training_manifest = None
+        manifest_dir = config.get("manifest_dir")
+        if manifest_dir:
+            manifest_path = Path(manifest_dir).expanduser()
+            if not manifest_path.is_absolute():
+                manifest_path = PROJECT_ROOT / manifest_path
+            self.training_manifest = manifest_path.resolve() / "train.csv"
+        else:
+            manifest_root = Path(config.get(
+                "manifest_root", "data/processed/MMAct/manifests/protocols"
+            )).expanduser()
+            if not manifest_root.is_absolute():
+                manifest_root = PROJECT_ROOT / manifest_root
+            self.training_manifest = (
+                manifest_root / self.protocol / "imu" / "train.csv"
+            ).resolve()
+        num_classes = int(checkpoint.get("num_classes", 0))
+        if num_classes != self.num_classes:
+            raise ValueError(
+                f"Fusion checkpoint has {num_classes} classes; "
+                f"configured labels have {self.num_classes}"
+            )
+        from src.fusion.hierarchical import ReliabilityAwareHierarchicalFusion
+
+        model_config = {
+            "d_model": int(config.get("d_model", 256)),
+            "tokens": int(config.get("tokens", 8)),
+            "heads": int(config.get("heads", 4)),
+            "depth": int(config.get("depth", 2)),
+            "quality_dim": int(config.get("quality_dim", 2)),
+            "dropout": float(config.get("dropout", 0.1)),
+            "boundary_head": bool(config.get("boundary_head", False)),
+            "residual_fusion": bool(config.get("residual_fusion", False)),
+        }
+        model_config.update(config.get("variant_config", {}))
+        self.fusion_model = ReliabilityAwareHierarchicalFusion(
+            input_dims={
+                key: int(value)
+                for key, value in checkpoint["feature_dims"].items()
+            },
+            num_classes=num_classes,
+            **model_config,
+        )
+        if self.fusion_model.boundary_head is None:
+            raise ValueError(
+                "Continuous inference requires a fusion checkpoint trained "
+                "with boundary targets"
+            )
+        self.fusion_model.load_state_dict(checkpoint["model_state"], strict=True)
+        for modality, state in checkpoint.get("backbone_states", {}).items():
+            if modality not in self.models:
+                raise ValueError(
+                    f"Fusion checkpoint has weights for unloaded modality {modality}"
+                )
+            self.models[modality]["model"].load_state_dict(state, strict=True)
+        self.fusion_model.to(self.device).eval()
+        self.fusion_metadata = {
+            "checkpoint": str(checkpoint_path),
+            "variant": checkpoint.get("variant"),
+            "num_classes": num_classes,
+            "boundary_head": self.fusion_model.boundary_head is not None,
+        }
 
     @staticmethod
     def _load_class_names(classes_path: Path) -> tuple[list[str], int]:
@@ -346,6 +479,7 @@ class ContinuousPredictor:
                 "run_dir": run_dir,
                 "stream": stream,
                 "num_joints": num_joints,
+                "in_channels": in_channels,
                 "spatial_mode": spatial_mode,
                 "has_confidence": spatial_mode == "xy_conf",
                 "parents": parents,
@@ -375,16 +509,28 @@ class ContinuousPredictor:
             model.to(self.device).eval()
             sensor_hz = float(self.imu_config["sensor"]["sampling_rate"])
             window_size = int(self.imu_config["window"]["size"])
-            manifest = self.manifest_root / protocol / "imu" / "train.csv"
-            if not manifest.is_file():
-                raise FileNotFoundError(
-                    f"IMU training manifest for checkpoint not found: {manifest}"
+            stats_path = run_dir / "imu_stats.json"
+            if stats_path.is_file():
+                stats = json.loads(stats_path.read_text(encoding="utf-8"))
+            else:
+                manifest_dir = config.get("manifest_dir")
+                if manifest_dir:
+                    manifest = Path(manifest_dir).expanduser()
+                    if not manifest.is_absolute():
+                        manifest = PROJECT_ROOT / manifest
+                    manifest = manifest / "train.csv"
+                else:
+                    manifest = self.manifest_root / protocol / "imu" / "train.csv"
+                if not manifest.is_file():
+                    raise FileNotFoundError(
+                        f"IMU stats and training manifest are missing: "
+                        f"{stats_path}, {manifest}"
+                    )
+                stats = compute_stats(
+                    str(manifest),
+                    feature_set=feature_set,
+                    sampling_rate=sensor_hz,
                 )
-            stats = compute_stats(
-                str(manifest),
-                feature_set=feature_set,
-                sampling_rate=sensor_hz,
-            )
             if len(stats["mu"]) != in_channels or len(stats["std"]) != in_channels:
                 raise ValueError(
                     f"IMU stats have {len(stats['mu'])} channels, "
@@ -514,7 +660,8 @@ class ContinuousPredictor:
         self,
         windows: list[np.ndarray | None],
         already_normalized: bool = False,
-    ) -> list[np.ndarray | None]:
+        return_features: bool = False,
+    ):
         entry = self.models["skeleton"]
         features_by_index = []
         batch_features = []
@@ -539,20 +686,35 @@ class ContinuousPredictor:
             batch_features.append(features)
 
         results: list[np.ndarray | None] = [None] * len(windows)
+        input_rows: list[np.ndarray | None] = [None] * len(windows)
         if batch_features:
             inputs = torch.from_numpy(np.stack(batch_features)).float().to(self.device)
-            logits = entry["model"](inputs)
-            probabilities = self._probability_batch(
-                logits, "skeleton", len(batch_features)
-            )
-            for index, row in zip(features_by_index, probabilities):
+            if return_features:
+                if not hasattr(entry["model"], "extract_features"):
+                    raise TypeError(
+                        "Skeleton backbone does not expose temporal features"
+                    )
+                outputs = self._temporal_feature_batch(
+                    entry["model"].extract_features(inputs),
+                    "skeleton",
+                    len(batch_features),
+                )
+            else:
+                outputs = self._probability_batch(
+                    entry["model"](inputs), "skeleton", len(batch_features)
+                )
+            input_values = inputs.detach().cpu().numpy()
+            for index, row, input_row in zip(
+                features_by_index, outputs, input_values
+            ):
                 results[index] = row
-        return results
+                input_rows[index] = input_row
+        return (results, input_rows) if return_features else results
 
     @torch.inference_mode()
     def predict_imu_batch(
-        self, windows: list[np.ndarray | None]
-    ) -> list[np.ndarray | None]:
+        self, windows: list[np.ndarray | None], return_features: bool = False
+    ):
         entry = self.models["imu"]
         features_by_index = []
         batch_features = []
@@ -585,20 +747,33 @@ class ContinuousPredictor:
             features_by_index.append(index)
 
         results: list[np.ndarray | None] = [None] * len(windows)
+        input_rows: list[np.ndarray | None] = [None] * len(windows)
         if batch_features:
             inputs = torch.from_numpy(np.stack(batch_features)).to(self.device)
-            logits = entry["model"](inputs)
-            probabilities = self._probability_batch(
-                logits, "imu", len(batch_features)
-            )
-            for index, row in zip(features_by_index, probabilities):
+            if return_features:
+                if not hasattr(entry["model"], "extract_features"):
+                    raise TypeError("IMU backbone does not expose temporal features")
+                outputs = self._temporal_feature_batch(
+                    entry["model"].extract_features(inputs),
+                    "imu",
+                    len(batch_features),
+                )
+            else:
+                outputs = self._probability_batch(
+                    entry["model"](inputs), "imu", len(batch_features)
+                )
+            input_values = inputs.detach().cpu().numpy()
+            for index, row, input_row in zip(
+                features_by_index, outputs, input_values
+            ):
                 results[index] = row
-        return results
+                input_rows[index] = input_row
+        return (results, input_rows) if return_features else results
 
     @torch.inference_mode()
     def predict_rgb_batch(
-        self, frame_windows: list[np.ndarray | None]
-    ) -> list[np.ndarray | None]:
+        self, frame_windows: list[np.ndarray | None], return_features: bool = False
+    ):
         import cv2
 
         entry = self.models["rgb"]
@@ -623,17 +798,179 @@ class ContinuousPredictor:
             frame_indices.append(index)
 
         results: list[np.ndarray | None] = [None] * len(frame_windows)
+        input_rows: list[np.ndarray | None] = [None] * len(frame_windows)
         if batch_frames:
             inputs = torch.from_numpy(np.stack(batch_frames)).permute(
                 0, 1, 4, 2, 3
             ).contiguous()
-            logits = entry["model"](inputs.to(self.device))
-            probabilities = self._probability_batch(
-                logits, "rgb", len(batch_frames)
-            )
-            for index, row in zip(frame_indices, probabilities):
+            inputs = inputs.to(self.device)
+            if return_features:
+                if not hasattr(entry["model"], "extract_features"):
+                    raise TypeError("RGB backbone does not expose temporal features")
+                outputs = self._temporal_feature_batch(
+                    entry["model"].extract_features(inputs),
+                    "rgb",
+                    len(batch_frames),
+                )
+            else:
+                outputs = self._probability_batch(
+                    entry["model"](inputs), "rgb", len(batch_frames)
+                )
+            input_values = inputs.detach().cpu().numpy()
+            for index, row, input_row in zip(
+                frame_indices, outputs, input_values
+            ):
                 results[index] = row
+                input_rows[index] = input_row
+        return (results, input_rows) if return_features else results
+
+    @torch.inference_mode()
+    def predict_hierarchical_batch(
+        self,
+        skeleton_windows: list[np.ndarray | None],
+        imu_windows: list[np.ndarray | None],
+        rgb_windows: list[np.ndarray | None],
+        already_normalized_skeleton: bool = False,
+    ) -> list[dict | None]:
+        if self.fusion_model is None:
+            raise RuntimeError(
+                "Feature-fusion inference requires a trained fusion checkpoint"
+            )
+        if self.fusion_model.boundary_head is None:
+            raise RuntimeError(
+                "Continuous inference requires a trained boundary head"
+            )
+        skeleton_features, skeleton_inputs = self.predict_skeleton_batch(
+            skeleton_windows,
+            already_normalized=already_normalized_skeleton,
+            return_features=True,
+        )
+        imu_features, imu_inputs = self.predict_imu_batch(
+            imu_windows, return_features=True
+        )
+        rgb_features, rgb_inputs = self.predict_rgb_batch(
+            rgb_windows, return_features=True
+        )
+        batch_size = len(skeleton_windows)
+        if not (
+            len(imu_windows) == len(rgb_windows) == batch_size
+        ):
+            raise ValueError("Modality window batches have different lengths")
+
+        results: list[dict | None] = [None] * batch_size
+        feature_values = {
+            "skeleton": skeleton_features,
+            "imu": imu_features,
+            "rgb": rgb_features,
+        }
+        inputs_by_modality = {
+            "skeleton": skeleton_inputs,
+            "imu": imu_inputs,
+            "rgb": rgb_inputs,
+        }
+        valid_indices = [
+            index for index in range(batch_size)
+            if any(values[index] is not None for values in feature_values.values())
+        ]
+        if not valid_indices:
+            return results
+
+        feature_dimensions = {
+            name: self.fusion_model.alignment[name].projection[0].in_features
+            for name in self.fusion_model.modalities
+        }
+        features = {
+            name: torch.as_tensor(
+                np.stack([
+                    values[index] if values[index] is not None else np.zeros(
+                        (self.fusion_model.tokens, feature_dimensions[name]),
+                        dtype=np.float32,
+                    )
+                    for index in valid_indices
+                ]),
+                dtype=torch.float32,
+                device=self.device,
+            )
+            for name, values in feature_values.items()
+        }
+        missing_input_shapes = {
+            "skeleton": (
+                int(self.models["skeleton"]["in_channels"]),
+                int(self.models["skeleton"]["target_len"]),
+                int(self.models["skeleton"]["num_joints"]),
+            ),
+            "imu": (
+                int(self.models["imu"]["in_channels"]),
+                int(self.models["imu"]["window_size"]),
+            ),
+            "rgb": (
+                int(self.models["rgb"]["num_frames"]),
+                3,
+                int(self.models["rgb"]["size"]),
+                int(self.models["rgb"]["size"]),
+            ),
+        }
+        model_inputs = {
+            name: torch.as_tensor(
+                np.stack([
+                    values[index] if values[index] is not None else np.zeros(
+                        missing_input_shapes[name], dtype=np.float32
+                    )
+                    for index in valid_indices
+                ]),
+                dtype=torch.float32,
+                device=self.device,
+            )
+            for name, values in inputs_by_modality.items()
+        }
+        from src.fusion.quality import modality_quality_from_inputs
+
+        quality = modality_quality_from_inputs(
+            model_inputs["rgb"],
+            model_inputs["skeleton"],
+            model_inputs["imu"],
+        )
+        for name, values in feature_values.items():
+            missing_rows = [
+                row for row, index in enumerate(valid_indices)
+                if values[index] is None
+            ]
+            if missing_rows:
+                quality[name][missing_rows] = 0
+        output = self.fusion_model(features, quality)
+        token_probabilities = torch.softmax(
+            output["action_logits"], dim=-1
+        ).cpu().numpy()
+        boundary_probabilities = torch.sigmoid(
+            output["boundary_logits"]
+        ).cpu().numpy()
+        modality_weights = output["modality_weights"].cpu().numpy()
+        for row_index, batch_index in enumerate(valid_indices):
+            results[batch_index] = {
+                "token_probs": token_probabilities[row_index],
+                "boundary_probs": boundary_probabilities[row_index],
+                "modality_weights": modality_weights[row_index],
+            }
         return results
+
+    @staticmethod
+    def _temporal_feature_batch(
+        features: torch.Tensor, modality: str, batch_size: int
+    ) -> np.ndarray:
+        if (
+            features.ndim != 3
+            or features.shape[0] != batch_size
+            or features.shape[1] < 1
+            or features.shape[2] < 1
+        ):
+            raise ValueError(
+                f"{modality} backbone returned invalid temporal features "
+                f"{tuple(features.shape)}"
+            )
+        values = features.detach().cpu().numpy()
+        if not np.isfinite(values).all():
+            raise ValueError(f"{modality} backbone produced non-finite features")
+        return values
 
     def _probability_batch(
         self, logits: torch.Tensor, modality: str, batch_size: int
@@ -652,7 +989,6 @@ class ContinuousPredictor:
         if not np.isfinite(probabilities).all():
             raise ValueError(f"{modality} model produced non-finite probabilities")
         return probabilities
-
     def _probabilities(self, logits: torch.Tensor, modality: str) -> np.ndarray:
         if logits.ndim != 2 or logits.shape[0] != 1:
             raise ValueError(
@@ -668,33 +1004,3 @@ class ContinuousPredictor:
         if not np.isfinite(probabilities).all():
             raise ValueError(f"{modality} model produced non-finite probabilities")
         return probabilities
-
-
-def fuse_probs(
-    probs_dict: dict[str, np.ndarray | None],
-    weights: dict[str, float] | None = None,
-) -> np.ndarray | None:
-    """Average modality probabilities, renormalizing over available modalities."""
-    if weights is None:
-        weights = {"skeleton": 1.0, "imu": 1.0, "rgb": 1.0}
-
-    fused = None
-    total_weight = 0.0
-    for modality, probabilities in probs_dict.items():
-        if probabilities is None:
-            continue
-        weight = float(weights.get(modality, 0.0))
-        if weight <= 0:
-            continue
-        if probabilities.ndim != 1 or not np.isfinite(probabilities).all():
-            raise ValueError(f"Invalid {modality} probability vector")
-        if fused is None:
-            fused = np.zeros_like(probabilities, dtype=np.float64)
-        elif probabilities.shape != fused.shape:
-            raise ValueError("Modalities returned different probability shapes")
-        fused += weight * probabilities
-        total_weight += weight
-
-    if fused is None or total_weight <= 0:
-        return None
-    return (fused / total_weight).astype(np.float32)
