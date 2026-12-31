@@ -1,6 +1,0 @@
-run_dir: /media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/continuous/20261230_130842_cam4_next5_r0
-sessions_root: /media/LabOps-Data/hieult2/multimodal-temporal-voting-har/data/processed/MMAct/continuous_cam4_test
-source_split: test
-fps: 30.0
-iou_threshold: 0.5
-boundary_tolerance_sec: 0.3

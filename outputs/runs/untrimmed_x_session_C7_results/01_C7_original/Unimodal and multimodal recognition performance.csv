@@ -1,5 +1,0 @@
-Model,Input modality,Accuracy (%),Macro-F1 (%),Weighted-F1 (%)
-RGB-only,RGB,78.95,71.77,78.52
-Skeleton-only,Skeleton,83.04,78.42,82.92
-IMU-only,IMU,57.81,60.39,58.62
-C7 Fusion,RGB + Skeleton + IMU,83.45,75.19,82.46

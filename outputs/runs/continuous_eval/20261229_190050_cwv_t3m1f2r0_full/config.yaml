@@ -1,6 +1,0 @@
-run_dir: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/continuous/20261229_190005_cwv_t3m1f2r0_full
-sessions_root: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/data/CWV-HAR/continuous_sessions
-source_split: val
-fps: 30.0
-iou_threshold: 0.5
-boundary_tolerance_sec: 0.3

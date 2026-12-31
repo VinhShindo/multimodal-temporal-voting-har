@@ -227,14 +227,15 @@ data/raw/*
 data/CWV-HAR
 data/UTD-MHAD
 
-# Keep experiment outputs trackable, except model files.
+# Keep EDA figures and summaries used by README; keep run artifacts local.
 !outputs/**
+outputs/runs/
+outputs/cache/
 *.pt
 *.pth
 *.ckpt
 *.safetensors
 *.onnx
-# Other output files remain available to Git.
 
 docs/MMAct_Continuous_Multimodal_HAR_Implementation_Comparison.md
 docs/MMAct_Continuous_Multimodal_HAR_Paper.md

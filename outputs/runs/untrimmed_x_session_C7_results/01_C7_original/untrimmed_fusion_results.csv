@@ -1,2 +1,0 @@
-variant,seed,macro_f1,accuracy,weighted_f1,fusion_method,residual_mode,temporal_operator,modality_operator,selected_temporal_operator,selected_modality_operator,residual_base_operator,run_dir,protocol,window_sec,step_sec,token_count,background_class_id
-C7,42,0.7359102602019845,0.8177389086020951,0.809806264923411,sum,none,self,self,,,,/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/untrimmed_x_session_fusion_c7/hierarchical_fusion/20261228_185537_untrimmed_c7_s42,x_session_untrimmed,5.0,0.5,8,35
