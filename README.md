@@ -195,6 +195,10 @@ CWV-HAR được thu thập theo hai loại session:
 
 Theo protocol chuẩn, toàn bộ dataset dự kiến gồm 20 subject × 4 session × 20 action instance = 1,600 action instance; trong thực nghiệm thu hiện tại, mỗi action được thực hiện tối thiểu hai repetition và có thể làm lại sau lần đánh dấu invalid hoặc deviation. Session 01 và 02 chứa movement; session 03 và 04 chứa gesture. Action plan được sinh ngẫu nhiên nhưng deterministic theo seed 2026 và tách bằng `sequence_index`, không lặp action giống nhau ở hai vị trí kế tiếp.
 
+![Sơ đồ mô phỏng luồng thu thập RGB, skeleton và IMU, đồng bộ rồi lưu thành dữ liệu đã căn chỉnh](<docs/Collect Data.png>)
+
+*Hình: Luồng thu thập đa phương thức được mô phỏng từ camera và smartwatch đến bước đồng bộ, lưu trữ. Trong CWV-HAR hiện tại, skeleton được trích từ video RGB bằng MediaPipe; không sử dụng depth stream.*
+
 Plan gồm 20 action chính thức:
 
 | Nhóm | Action ID | Action |
