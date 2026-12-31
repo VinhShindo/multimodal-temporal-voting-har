@@ -1,0 +1,76 @@
+[13:08:42] ======================================================================
+[13:08:42]   CONTINUOUS — 20261230_130842_cam4_next5_r0
+[13:08:42] ======================================================================
+[13:08:42]   Sessions:  data/processed/MMAct/continuous_cam4_test
+[13:08:42]   Source split: test
+[13:08:42]   Window:    5.0s × 0.5s
+[13:08:42]   Batch size: 1
+[13:08:42]   Reverse session order: False
+[13:08:42]   Boundary source: trained FTMT head
+[13:08:42]   Boundary score threshold: 0.5
+[13:08:42]   Background confidence threshold: 0.0
+[13:08:42]   Boundary refinement tolerance: 0.3s
+[13:08:42]   Run dir:   outputs/runs/continuous/20261230_130842_cam4_next5_r0
+[13:08:42] 
+[13:08:42] Loading models...
+[13:09:04]   Checkpoint protocol: x_session_untrimmed
+[13:09:04]   Inference device: cuda:1
+[13:09:04]   Fusion checkpoint: outputs/runs/untrimmed_x_session_residual_R/hierarchical_fusion/20261229_153633_r0_fixed_t3_m1_s42/best.pt
+[13:09:04]   skeleton: /media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/skeleton/20261217_193228_x_session_untrimmed_seed42
+[13:09:04]   imu: /media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/imu/20261218_051443_x_session_untrimmed_seed42
+[13:09:04]   rgb: /media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/rgb/20261227_182559_x_session_untrimmed_seed42_gpu201_b12_6_6_nvdec_mp4_resume_e16_resume_from_e17
+[13:09:04] 
+[13:09:04] Sessions: 5
+
+[13:09:04] ======================================================================
+[13:09:04]   cam4_subject1_scene1_session3
+[13:09:04] ======================================================================
+[13:09:10]   Duration: 418.8s (fps=29.9637, imu_hz=50; skeleton=(12550, 17, 3), imu=(20943, 3))
+[13:09:10]   Windows: 829
+[13:09:10]   Video: 1920x1080 @ 29.96fps, 12550 frames
+[13:33:57]   Video endpoint fallback: repeated the preceding decodable frame 1 time(s)
+[13:33:57]   Skeleton unavailable in 21/829 windows; feature-level fusion masks those modality features
+[13:33:58]   → 28 segments  (24m47s)
+[13:33:58] ======================================================================
+[13:33:58]   cam4_subject1_scene3_session1
+[13:33:58] ======================================================================
+[13:34:00]   WARNING: skeleton checkpoint has 1053 training clip(s) from this recording group
+[13:34:02]   WARNING: imu checkpoint has 1053 training clip(s) from this recording group
+[13:34:03]   WARNING: rgb checkpoint has 1053 training clip(s) from this recording group
+[13:34:03]   Duration: 299.3s (fps=29.9659, imu_hz=50; skeleton=(8968, 17, 3), imu=(14965, 3))
+[13:34:03]   Windows: 590
+[13:34:04]   Video: 1920x1080 @ 29.97fps, 8968 frames
+[13:50:33]   → 25 segments  (16m29s)
+[13:50:33] ======================================================================
+[13:50:33]   cam4_subject1_scene3_session2
+[13:50:33] ======================================================================
+[13:50:36]   WARNING: skeleton checkpoint has 495 training clip(s) from this recording group
+[13:50:38]   WARNING: imu checkpoint has 495 training clip(s) from this recording group
+[13:50:40]   WARNING: rgb checkpoint has 495 training clip(s) from this recording group
+[13:50:40]   Duration: 156.1s (fps=29.9821, imu_hz=50; skeleton=(4680, 17, 3), imu=(7806, 3))
+[13:50:40]   Windows: 304
+[13:50:41]   Video: 1920x1080 @ 29.98fps, 4680 frames
+[14:01:02]   → 16 segments  (10m22s)
+[14:01:02] ======================================================================
+[14:01:02]   cam4_subject1_scene3_session3
+[14:01:02] ======================================================================
+[14:01:09]   Duration: 161.7s (fps=29.966, imu_hz=50; skeleton=(4845, 17, 3), imu=(8085, 3))
+[14:01:09]   Windows: 315
+[14:01:10]   Video: 1920x1080 @ 29.97fps, 4845 frames
+[14:11:29]   → 15 segments  (10m19s)
+[14:11:29] ======================================================================
+[14:11:29]   cam4_subject1_scene4_session1
+[14:11:29] ======================================================================
+[14:11:32]   WARNING: skeleton checkpoint has 2816 training clip(s) from this recording group
+[14:11:34]   WARNING: imu checkpoint has 2816 training clip(s) from this recording group
+[14:11:36]   WARNING: rgb checkpoint has 2816 training clip(s) from this recording group
+[14:11:36]   Duration: 738.4s (fps=29.9648, imu_hz=50; skeleton=(22127, 17, 3), imu=(36923, 3))
+[14:11:36]   Windows: 1468
+[14:11:36]   Video: 1920x1080 @ 29.96fps, 22127 frames
+[15:07:42]   Video endpoint fallback: repeated the preceding decodable frame 1 time(s)
+[15:07:42]   Imu unavailable in 38/1468 windows; feature-level fusion masks those modality features
+[15:07:44]   → 35 segments  (56m8s)
+[15:07:44] 
+[15:07:44] ======================================================================
+[15:07:44]   DONE. 5/5 sessions OK
+[15:07:44]   Run dir: outputs/runs/continuous/20261230_130842_cam4_next5_r0

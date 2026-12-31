@@ -1,0 +1,44 @@
+[19:00:05] ======================================================================
+[19:00:05]   CONTINUOUS — 20261229_190005_cwv_t3m1f2r0_full
+[19:00:05] ======================================================================
+[19:00:05]   Sessions:  data/CWV-HAR/continuous_sessions
+[19:00:05]   Source split: val
+[19:00:05]   Window:    5.0s × 0.5s
+[19:00:05]   Batch size: 64
+[19:00:05]   Reverse session order: False
+[19:00:05]   Boundary source: trained FTMT head
+[19:00:05]   Boundary score threshold: 0.5
+[19:00:05]   Background confidence threshold: 0.0
+[19:00:05]   Boundary refinement tolerance: 0.3s
+[19:00:05]   Run dir:   outputs/runs/continuous/20261229_190005_cwv_t3m1f2r0_full
+[19:00:05] 
+[19:00:05] Loading models...
+[19:00:08]   Checkpoint protocol: x_session_untrimmed
+[19:00:08]   Inference device: cuda
+[19:00:08]   Fusion checkpoint: outputs/runs/hierarchical_fusion/20261229_185731_cwv_t3m1f2r0_full_seed42/best.pt
+[19:00:08]   skeleton: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261227_114600_cwv_continuous_seed42
+[19:00:08]   imu: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261227_124554_cwv_continuous_seed42
+[19:00:08]   rgb: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/rgb/20261227_124804_cwv_continuous_seed42
+[19:00:08] 
+[19:00:08] Sessions: 4
+
+[19:00:08] ======================================================================
+[19:00:08]   subject_001_session_01
+[19:00:08] ======================================================================
+[19:00:08]   Duration: 220.4s (fps=20, imu_hz=50; skeleton=(4408, 17, 3), imu=(11021, 3))
+[19:00:08]   Windows: 432
+[19:00:09]   Video: 1920x1080 @ 20.00fps, 4408 frames
+[19:07:21]   → 29 segments  (7m12s)
+[19:07:21] ======================================================================
+[19:07:21]   subject_001_session_03
+[19:07:21] ======================================================================
+[19:07:22]   Duration: 196.8s (fps=20, imu_hz=50; skeleton=(3935, 17, 3), imu=(9839, 3))
+[19:07:22]   Windows: 385
+[19:07:22]   Video: 1920x1080 @ 20.00fps, 3935 frames
+[19:13:30]   → 20 segments  (6m8s)
+[19:13:30] ======================================================================
+[19:13:30]   subject_002_session_01
+[19:13:30] ======================================================================
+[19:13:31]   Duration: 325.2s (fps=20, imu_hz=50; skeleton=(6505, 17, 3), imu=(16263, 3))
+[19:13:31]   Windows: 642
+[19:13:31]   Video: 1920x1080 @ 20.00fps, 6505 frames

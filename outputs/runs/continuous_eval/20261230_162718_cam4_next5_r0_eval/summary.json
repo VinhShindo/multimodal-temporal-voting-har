@@ -1,0 +1,17 @@
+{
+  "n_sessions": 5,
+  "n_ignored_gt": 6,
+  "ignored_seconds": 56.68099999999998,
+  "mean_frame_acc": 0.8006768508428082,
+  "n_background_sessions": 5,
+  "mean_background_f1": 0.852642472894374,
+  "mean_background_precision": 0.8791853299225341,
+  "mean_background_recall": 0.8400337480554019,
+  "mean_seg_f1": 0.5042829295460874,
+  "mean_seg_prec": 0.41884057971014493,
+  "mean_seg_rec": 0.6873626373626374,
+  "mean_iou": 0.7933552706203522,
+  "mean_bound_f1": 0.19468681118993342,
+  "mean_bound_prec": 0.1573015873015873,
+  "mean_bound_rec": 0.2804945054945055
+}

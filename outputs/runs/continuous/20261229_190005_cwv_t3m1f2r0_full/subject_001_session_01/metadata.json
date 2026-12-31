@@ -1,0 +1,25 @@
+{
+  "source_dataset": "CWV-HAR",
+  "source_video": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/data/CWV-HAR/data/raw/subject_001/session_01/video/subject_001_session_01.mp4",
+  "subject": "subject_001",
+  "scene": "default",
+  "session": "session_01",
+  "recording_id": "subject_001_session_01",
+  "source_session": "session_01",
+  "source_split": "val",
+  "duration_sec": 220.4,
+  "fps": 20.0,
+  "num_frames": 4408,
+  "imu_valid_mask_file": "imu_valid_mask.npy",
+  "skeleton_format": "normalized_coco17_xy_confidence",
+  "num_annotation_segments": 20,
+  "num_ignored_annotation_segments": 0,
+  "imu_format": "raw_xyz",
+  "imu_stats": {
+    "sampling_rate_hz": 50.0,
+    "sensor_start_offset_sec": -0.028,
+    "sensor_end_offset_sec": 0.012000000000000455,
+    "valid_samples": 9420,
+    "valid_fraction": 0.8547318755103892
+  }
+}

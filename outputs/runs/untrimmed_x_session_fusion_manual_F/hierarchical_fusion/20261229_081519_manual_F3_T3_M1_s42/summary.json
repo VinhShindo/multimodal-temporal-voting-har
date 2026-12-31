@@ -1,0 +1,32 @@
+{
+  "best_val_macro_f1": 0.7361744777941936,
+  "variant": "F3",
+  "modalities": [
+    "rgb",
+    "skeleton",
+    "imu"
+  ],
+  "modality_dropout_config": {
+    "mode": "independent_per_modality",
+    "probability": 0.0,
+    "probability_per_modality": 0.0
+  },
+  "modality_dropout_observed": null,
+  "seed": 42,
+  "best_val_accuracy": 0.8193957339324011,
+  "best_val_weighted_f1": 0.8109478383677741,
+  "fusion_parameters": 2546197,
+  "trainable_fusion_parameters": 2546197,
+  "variant_config": {
+    "fusion_method": "global",
+    "residual_mode": "none",
+    "temporal_operator": "conv",
+    "modality_operator": "cross",
+    "temporal_attention": true,
+    "modality_attention": true
+  },
+  "train_samples": 233608,
+  "val_samples": 109928,
+  "fusion_latency_ms_per_batch": 1.712110700706641,
+  "fusion_latency_ms_per_sample": 0.10700691879416506
+}

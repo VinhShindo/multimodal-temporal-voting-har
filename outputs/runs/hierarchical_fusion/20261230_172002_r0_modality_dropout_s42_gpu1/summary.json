@@ -1,0 +1,55 @@
+{
+  "best_val_macro_f1": 0.7450392930968276,
+  "variant": "R0",
+  "modalities": [
+    "rgb",
+    "skeleton",
+    "imu"
+  ],
+  "modality_dropout_config": {
+    "mode": "one_modality_per_sample",
+    "probability": 0.2,
+    "sampling_unit": "sample",
+    "missing_modality_selection": "uniform",
+    "expected_full_modality_fraction": 0.8,
+    "expected_single_missing_fraction": 0.2,
+    "expected_missing_fraction_per_modality": 0.06666666666666667,
+    "expected_multiple_missing_fraction": 0.0,
+    "expected_all_missing_fraction": 0.0
+  },
+  "modality_dropout_observed": {
+    "sample_presentations": 2803296,
+    "full_modality_presentations": 2242885,
+    "full_modality_fraction": 0.8000885386345217,
+    "single_missing_fraction": 0.19991146136547835,
+    "missing_count_by_modality": {
+      "rgb": 186764,
+      "skeleton": 186913,
+      "imu": 186734
+    },
+    "missing_fraction_by_modality": {
+      "rgb": 0.06662300377840942,
+      "skeleton": 0.06667615549695786,
+      "imu": 0.06661230209011107
+    },
+    "multiple_missing_fraction": 0.0,
+    "all_missing_fraction": 0.0
+  },
+  "seed": 42,
+  "best_val_accuracy": 0.8203518148935659,
+  "best_val_weighted_f1": 0.815066171968158,
+  "fusion_parameters": 2546194,
+  "trainable_fusion_parameters": 2546194,
+  "variant_config": {
+    "fusion_method": "fixed",
+    "residual_mode": "none",
+    "temporal_operator": "conv",
+    "modality_operator": "cross",
+    "temporal_attention": true,
+    "modality_attention": true
+  },
+  "train_samples": 233608,
+  "val_samples": 109928,
+  "fusion_latency_ms_per_batch": 1.5543758364704747,
+  "fusion_latency_ms_per_sample": 0.19429697955880934
+}

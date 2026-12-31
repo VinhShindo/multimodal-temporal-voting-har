@@ -229,7 +229,6 @@ data/UTD-MHAD
 
 # Keep EDA figures and summaries used by README; keep run artifacts local.
 !outputs/**
-outputs/runs/
 outputs/cache/
 *.pt
 *.pth

@@ -1,0 +1,132 @@
+{
+  "cam4_subject1_scene1_session3": {
+    "n_windows": 829,
+    "n_boundaries": 0,
+    "n_segments_raw": 35,
+    "n_segments_final": 28,
+    "duration": 418.84000000000003,
+    "checkpoint_protocol": "x_session_untrimmed",
+    "checkpoint_run_dirs": {
+      "skeleton": "/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/skeleton/20261217_193228_x_session_untrimmed_seed42",
+      "imu": "/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/imu/20261218_051443_x_session_untrimmed_seed42",
+      "rgb": "/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/rgb/20261227_182559_x_session_untrimmed_seed42_gpu201_b12_6_6_nvdec_mp4_resume_e16_resume_from_e17"
+    },
+    "checkpoint_training_overlap": {
+      "skeleton": false,
+      "imu": false,
+      "rgb": false
+    },
+    "video_endpoint_fallbacks": 1,
+    "missing_modality_windows": {
+      "skeleton": 21,
+      "imu": 0,
+      "rgb": 0
+    },
+    "missing_imu_windows": 0,
+    "ignored_annotation_segments": 0
+  },
+  "cam4_subject1_scene3_session1": {
+    "n_windows": 590,
+    "n_boundaries": 0,
+    "n_segments_raw": 28,
+    "n_segments_final": 25,
+    "duration": 299.27333333333337,
+    "checkpoint_protocol": "x_session_untrimmed",
+    "checkpoint_run_dirs": {
+      "skeleton": "/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/skeleton/20261217_193228_x_session_untrimmed_seed42",
+      "imu": "/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/imu/20261218_051443_x_session_untrimmed_seed42",
+      "rgb": "/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/rgb/20261227_182559_x_session_untrimmed_seed42_gpu201_b12_6_6_nvdec_mp4_resume_e16_resume_from_e17"
+    },
+    "checkpoint_training_overlap": {
+      "skeleton": true,
+      "imu": true,
+      "rgb": true
+    },
+    "video_endpoint_fallbacks": 0,
+    "missing_modality_windows": {
+      "skeleton": 0,
+      "imu": 0,
+      "rgb": 0
+    },
+    "missing_imu_windows": 0,
+    "ignored_annotation_segments": 2
+  },
+  "cam4_subject1_scene3_session2": {
+    "n_windows": 304,
+    "n_boundaries": 0,
+    "n_segments_raw": 17,
+    "n_segments_final": 16,
+    "duration": 156.09333333333333,
+    "checkpoint_protocol": "x_session_untrimmed",
+    "checkpoint_run_dirs": {
+      "skeleton": "/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/skeleton/20261217_193228_x_session_untrimmed_seed42",
+      "imu": "/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/imu/20261218_051443_x_session_untrimmed_seed42",
+      "rgb": "/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/rgb/20261227_182559_x_session_untrimmed_seed42_gpu201_b12_6_6_nvdec_mp4_resume_e16_resume_from_e17"
+    },
+    "checkpoint_training_overlap": {
+      "skeleton": true,
+      "imu": true,
+      "rgb": true
+    },
+    "video_endpoint_fallbacks": 0,
+    "missing_modality_windows": {
+      "skeleton": 0,
+      "imu": 0,
+      "rgb": 0
+    },
+    "missing_imu_windows": 0,
+    "ignored_annotation_segments": 2
+  },
+  "cam4_subject1_scene3_session3": {
+    "n_windows": 315,
+    "n_boundaries": 0,
+    "n_segments_raw": 15,
+    "n_segments_final": 15,
+    "duration": 161.68333333333334,
+    "checkpoint_protocol": "x_session_untrimmed",
+    "checkpoint_run_dirs": {
+      "skeleton": "/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/skeleton/20261217_193228_x_session_untrimmed_seed42",
+      "imu": "/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/imu/20261218_051443_x_session_untrimmed_seed42",
+      "rgb": "/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/rgb/20261227_182559_x_session_untrimmed_seed42_gpu201_b12_6_6_nvdec_mp4_resume_e16_resume_from_e17"
+    },
+    "checkpoint_training_overlap": {
+      "skeleton": false,
+      "imu": false,
+      "rgb": false
+    },
+    "video_endpoint_fallbacks": 0,
+    "missing_modality_windows": {
+      "skeleton": 0,
+      "imu": 0,
+      "rgb": 0
+    },
+    "missing_imu_windows": 0,
+    "ignored_annotation_segments": 2
+  },
+  "cam4_subject1_scene4_session1": {
+    "n_windows": 1468,
+    "n_boundaries": 1,
+    "n_segments_raw": 40,
+    "n_segments_final": 35,
+    "duration": 738.4333333333333,
+    "checkpoint_protocol": "x_session_untrimmed",
+    "checkpoint_run_dirs": {
+      "skeleton": "/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/skeleton/20261217_193228_x_session_untrimmed_seed42",
+      "imu": "/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/imu/20261218_051443_x_session_untrimmed_seed42",
+      "rgb": "/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/rgb/20261227_182559_x_session_untrimmed_seed42_gpu201_b12_6_6_nvdec_mp4_resume_e16_resume_from_e17"
+    },
+    "checkpoint_training_overlap": {
+      "skeleton": true,
+      "imu": true,
+      "rgb": true
+    },
+    "video_endpoint_fallbacks": 1,
+    "missing_modality_windows": {
+      "skeleton": 0,
+      "imu": 38,
+      "rgb": 0
+    },
+    "missing_imu_windows": 38,
+    "ignored_annotation_segments": 0
+  }
+}
