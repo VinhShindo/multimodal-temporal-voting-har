@@ -187,6 +187,13 @@ def main(argv=None, shared_loaders=None):
     with open(args.data_cfg, encoding="utf-8") as f:
         data_cfg = yaml.safe_load(f)
     protocol = args.protocol or data_cfg["paths"].get("protocol", "x_view")
+    if protocol == UNTRIMMED_X_SESSION_PROTOCOL and args.locality_sampler:
+        print(
+            "[Data] Disabling recording-local batches for untrimmed x-session; "
+            "using weighted random sampling instead.",
+            flush=True,
+        )
+        args.locality_sampler = False
     cfg["protocol"] = protocol
     cfg["data_cfg"] = str(Path(args.data_cfg).resolve())
     cfg["classes_cfg"] = str(Path(args.classes_cfg).resolve())

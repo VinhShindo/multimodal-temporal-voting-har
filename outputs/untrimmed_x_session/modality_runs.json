@@ -1,7 +1,8 @@
 {
   "42": {
-    "skeleton": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261217_193228_x_session_untrimmed_seed42",
-    "imu": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261218_051443_x_session_untrimmed_seed42"
+    "rgb": "/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/rgb/20261227_182559_x_session_untrimmed_seed42_gpu201_b12_6_6_nvdec_mp4_resume_e16_resume_from_e17",
+    "skeleton": "/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/skeleton/20261217_193228_x_session_untrimmed_seed42",
+    "imu": "/media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/imu/20261218_051443_x_session_untrimmed_seed42"
   },
   "43": {
     "skeleton": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261218_053054_x_session_untrimmed_seed43",

@@ -1,0 +1,43 @@
+[19:19:06] ======================================================================
+[19:19:06]   CONTINUOUS — 20261229_191906_cwv_t3m1f2r0_full_resume
+[19:19:06] ======================================================================
+[19:19:06]   Sessions:  data/CWV-HAR/continuous_sessions
+[19:19:06]   Source split: val
+[19:19:06]   Window:    5.0s × 0.5s
+[19:19:06]   Batch size: 32
+[19:19:06]   Reverse session order: False
+[19:19:06]   Boundary source: trained FTMT head
+[19:19:06]   Boundary score threshold: 0.5
+[19:19:06]   Background confidence threshold: 0.0
+[19:19:06]   Boundary refinement tolerance: 0.3s
+[19:19:06]   Run dir:   outputs/runs/continuous/20261229_191906_cwv_t3m1f2r0_full_resume
+[19:19:06] 
+[19:19:06] Loading models...
+[19:19:09]   Checkpoint protocol: x_session_untrimmed
+[19:19:09]   Inference device: cuda
+[19:19:09]   Fusion checkpoint: outputs/runs/hierarchical_fusion/20261229_185731_cwv_t3m1f2r0_full_seed42/best.pt
+[19:19:09]   skeleton: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261227_114600_cwv_continuous_seed42
+[19:19:09]   imu: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261227_124554_cwv_continuous_seed42
+[19:19:09]   rgb: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/rgb/20261227_124804_cwv_continuous_seed42
+[19:19:09] 
+[19:19:09] Sessions: 2
+
+[19:19:09] ======================================================================
+[19:19:09]   subject_002_session_01
+[19:19:09] ======================================================================
+[19:19:09]   Duration: 325.2s (fps=20, imu_hz=50; skeleton=(6505, 17, 3), imu=(16263, 3))
+[19:19:09]   Windows: 642
+[19:19:09]   Video: 1920x1080 @ 20.00fps, 6505 frames
+[19:28:53]   Skeleton unavailable in 18/642 windows; feature-level fusion masks those modality features
+[19:28:54]   → 32 segments  (9m44s)
+[19:28:54] ======================================================================
+[19:28:54]   subject_002_session_03
+[19:28:54] ======================================================================
+[19:28:54]   Duration: 214.8s (fps=20, imu_hz=50; skeleton=(4295, 17, 3), imu=(10739, 3))
+[19:28:54]   Windows: 421
+[19:28:54]   Video: 1920x1080 @ 20.00fps, 4295 frames
+[19:35:20]   → 21 segments  (6m26s)
+[19:35:20] 
+[19:35:20] ======================================================================
+[19:35:20]   DONE. 2/2 sessions OK
+[19:35:20]   Run dir: outputs/runs/continuous/20261229_191906_cwv_t3m1f2r0_full_resume

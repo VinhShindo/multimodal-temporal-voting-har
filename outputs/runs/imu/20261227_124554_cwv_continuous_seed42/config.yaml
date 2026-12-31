@@ -1,0 +1,24 @@
+dataset: CWV-HAR
+modality: imu
+protocol: x_session_untrimmed
+seed: 42
+model:
+  arch: tcn
+  name: imu_tcn
+  in_channels: 10
+  num_classes: 21
+feature_set: gravity_jerk
+train:
+  epochs: 100
+  batch_size: 64
+  num_workers: 4
+  amp: true
+  optimizer: adam
+  lr: 0.001
+  weight_decay: 0.0001
+  scheduler: cosine
+  early_stop_patience: 10
+output_dir: outputs/checkpoints/cwv_har/imu
+data_cfg: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/configs/cwv_har/data_imu.yaml
+classes_cfg: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/configs/cwv_har/classes_continuous.yaml
+manifest_dir: /mnt/HDD3/vinh_test/multimodal-temporal-voting-har/data/CWV-HAR/continuous_manifests/x_session_untrimmed

@@ -1,0 +1,16 @@
+{
+  "source": "feature_fusion_checkpoint",
+  "fusion_checkpoint": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/hierarchical_fusion/20261229_185731_cwv_t3m1f2r0_full_seed42/best.pt",
+  "protocol": "x_session_untrimmed",
+  "fusion": {
+    "checkpoint": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/hierarchical_fusion/20261229_185731_cwv_t3m1f2r0_full_seed42/best.pt",
+    "variant": "R0",
+    "num_classes": 21,
+    "boundary_head": true
+  },
+  "run_dirs": {
+    "skeleton": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/skeleton/20261227_114600_cwv_continuous_seed42",
+    "imu": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/imu/20261227_124554_cwv_continuous_seed42",
+    "rgb": "/mnt/HDD3/vinh_test/multimodal-temporal-voting-har/outputs/runs/rgb/20261227_124804_cwv_continuous_seed42"
+  }
+}

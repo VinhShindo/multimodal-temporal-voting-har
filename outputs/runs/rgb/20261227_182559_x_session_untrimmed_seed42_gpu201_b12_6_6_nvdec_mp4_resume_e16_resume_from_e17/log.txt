@@ -1,0 +1,56 @@
+[18:25:59] ======================================================================
+[18:25:59]   RGB TRAINING — 20261227_182559_x_session_untrimmed_seed42_gpu201_b12_6_6_nvdec_mp4_resume_e16_resume_from_e17
+[18:25:59] ======================================================================
+[18:25:59]   Device:      cuda:0
+[18:25:59]   Arch:        mc3_18
+[18:25:59]   Pretrained:  True
+[18:25:59]   Epochs:      20
+[18:25:59]   Train batch: 12
+[18:25:59]   Val batch:   8
+[18:25:59]   Train batch per rank: [12, 6, 6] (CUDA_VISIBLE_DEVICES order)
+[18:25:59]   Val batch per rank: [8, 4, 4] (CUDA_VISIBLE_DEVICES order)
+[18:25:59]   Train workers: 4
+[18:25:59]   Val workers:   4
+[18:25:59]   Workers per rank: [4, 2, 2] (CUDA_VISIBLE_DEVICES order)
+[18:25:59]   AMP:         True
+[18:25:59]   Max samples: all
+[18:25:59]   Seed:        42
+[18:25:59]   DDP:         3 GPUs
+[18:25:59]   ★ Resume from: /media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/rgb/20261227_084540_x_session_untrimmed_seed42_gpu201_b12_6_6_resume_from_e15/best_full.pt
+[18:25:59]   ★ Start epoch: 17  (init best_f1=0.7165)
+[18:25:59]   Run dir:     /media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/rgb/20261227_182559_x_session_untrimmed_seed42_gpu201_b12_6_6_nvdec_mp4_resume_e16_resume_from_e17
+[18:25:59] 
+[18:25:59] [Data] Loading...
+[18:26:08] [Data] train=233608 val=109928
+[18:26:08] [Model] Loaded weights từ checkpoint
+[18:26:08] [Model] mc3_18  params=11.51M
+[18:26:08] [Resume] Restored optimizer state
+[18:26:08] [Resume] Restored scheduler state
+[18:26:08] 
+[18:26:08] ──────────────────────────────────────────────────────────────────────
+[18:26:08]   TRAINING
+[18:26:08] ──────────────────────────────────────────────────────────────────────
+[18:26:08] 
+[18:26:08] [Data] Prepared per-window frame plan for epoch 17
+[22:19:17] [E17] lr=0.000001 | tr loss=0.6964 acc=0.9969 f1=0.9968 | va loss=1.2806 acc=0.7924 f1=0.7159 | 233m8s
+[22:19:17] [Data] Prepared per-window frame plan for epoch 18
+[02:10:15] [E18] lr=0.000000 | tr loss=0.6948 acc=0.9972 f1=0.9971 | va loss=1.2935 acc=0.7893 f1=0.7176 | 230m57s
+[02:10:15]   ✓ Saved best (val_f1=0.7176)
+[02:10:15] [Data] Prepared per-window frame plan for epoch 19
+[06:00:54] [E19] lr=0.000000 | tr loss=0.6950 acc=0.9970 f1=0.9970 | va loss=1.2853 acc=0.7905 f1=0.7176 | 230m38s
+[06:00:54] 
+[06:00:54] ✓ Training done. Best val F1 = 0.7176 (epoch 18)
+[06:00:54] 
+[06:00:54] ──────────────────────────────────────────────────────────────────────
+[06:00:54]   FULL EVALUATION
+[06:00:54] ──────────────────────────────────────────────────────────────────────
+[06:00:54]   Loaded best from epoch 18
+[06:00:54]   Collecting val predictions (TTA=False)...
+[06:50:02]   Val:   acc=0.7895  F1_macro=0.7177
+[06:50:02] 
+[06:50:02] ======================================================================
+[06:50:02]   SUMMARY
+[06:50:02] ======================================================================
+[06:50:02]   Best val F1 (macro): 0.7176  @ epoch 18
+[06:50:02]   Final val accuracy:  0.7895
+[06:50:02]   Run dir:             /media/LabOps-Data/hieult2/multimodal-temporal-voting-har/outputs/runs/rgb/20261227_182559_x_session_untrimmed_seed42_gpu201_b12_6_6_nvdec_mp4_resume_e16_resume_from_e17

@@ -289,11 +289,11 @@ def prepare(force: bool = False) -> dict[str, int]:
             f"annotated clips ({split})"
         )
 
-    if len(output_rows["val"]) != 80 or len(output_rows["train"]) != 300:
+    if len(output_rows["val"]) != 80 or len(output_rows["train"]) != 700:
         raise ValueError(
             "Unexpected CWV-HAR split sizes: "
             f"train={len(output_rows['train'])}, val={len(output_rows['val'])}; "
-            "expected train=300 and val=80 after excluding the QC-failed session"
+            "expected train=700 and val=80 after excluding subject_020/session_03"
         )
     val_class_counts = {
         class_id: sum(int(row["class_id"]) == class_id for row in output_rows["val"])

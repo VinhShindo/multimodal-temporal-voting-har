@@ -1,0 +1,26 @@
+{
+  "best_val_macro_f1": 0.7244138790487675,
+  "variant": "A2",
+  "modalities": [
+    "rgb",
+    "skeleton",
+    "imu"
+  ],
+  "seed": 42,
+  "best_val_accuracy": 0.8098658395135093,
+  "best_val_weighted_f1": 0.8026987409993828,
+  "fusion_parameters": 2678802,
+  "trainable_fusion_parameters": 2678802,
+  "variant_config": {
+    "fusion_method": "sum",
+    "residual_mode": "none",
+    "temporal_operator": "self",
+    "modality_operator": "self",
+    "temporal_attention": false,
+    "modality_attention": true
+  },
+  "train_samples": 233608,
+  "val_samples": 109928,
+  "fusion_latency_ms_per_batch": 1.3321149356973667,
+  "fusion_latency_ms_per_sample": 0.08325718348108542
+}

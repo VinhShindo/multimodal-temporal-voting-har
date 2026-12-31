@@ -28,6 +28,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--root", type=Path, default=ROOT / "data/UTD-MHAD")
     parser.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument(
+        "--split",
+        choices=("train", "val", "all"),
+        default="val",
+        help="Build validation, train, or both pseudo-continuous splits",
+    )
+    parser.add_argument(
         "--classes",
         type=Path,
         default=ROOT / "configs/utd_mhad/classes.yaml",
@@ -65,11 +71,13 @@ def load_class_names(path: Path) -> list[str]:
     return [str(classes.get(index, classes.get(str(index)))) for index in range(count)]
 
 
-def load_validation_manifests(root: Path) -> dict[str, dict[str, dict[str, str]]]:
+def load_split_manifests(
+    root: Path, split: str
+) -> dict[str, dict[str, dict[str, str]]]:
     manifest_root = root / "derived" / "manifests" / "x_subject"
     manifests = {}
     for modality in MODALITIES:
-        rows = read_csv(manifest_root / modality / "val.csv")
+        rows = read_csv(manifest_root / modality / f"{split}.csv")
         indexed = {row["clip_id"]: row for row in rows}
         if len(indexed) != len(rows):
             raise ValueError(f"{modality} validation manifest has duplicate clip IDs")
@@ -142,12 +150,13 @@ def build_sequence(
     class_names: list[str],
     seed: int,
     imu_hz: float,
+    split: str,
     dry_run: bool,
     force: bool,
 ) -> dict:
     subject, trial = group
     sequence_id = f"{subject}_{trial}"
-    target_dir = output_root / "val" / sequence_id
+    target_dir = output_root / split / sequence_id
     ordered_rows = deterministic_order(rows, group, seed)
 
     prepared = []
@@ -216,6 +225,7 @@ def build_sequence(
         "sequence_id": sequence_id,
         "subject": subject,
         "trial": trial,
+        "split": split,
         "num_events": len(prepared),
         "num_frames": total_frames,
         "num_imu_samples": total_imu_samples,
@@ -285,7 +295,7 @@ def build_sequence(
         metadata = {
             "dataset_kind": "pseudo_untrimmed_from_trimmed_clips",
             "protocol": "x_subject",
-            "split": "val",
+            "split": split,
             "sequence_id": sequence_id,
             "recording_id": sequence_id,
             "subject": subject,
@@ -323,34 +333,40 @@ def main() -> int:
     root = args.root.expanduser().resolve()
     output_root = args.output_root.expanduser().resolve()
     class_names = load_class_names(args.classes.expanduser().resolve())
-    manifests = load_validation_manifests(root)
-
-    groups: dict[tuple[str, str], list[dict[str, str]]] = defaultdict(list)
-    for row in manifests["rgb"].values():
-        groups[(row["subject"], row["session"])].append(row)
-    results = [
-        build_sequence(
-            group=group,
-            rows=rows,
-            manifests=manifests,
-            output_root=output_root,
-            class_names=class_names,
-            seed=args.seed,
-            imu_hz=args.imu_hz,
-            dry_run=args.dry_run,
-            force=args.force,
+    splits = ("train", "val") if args.split == "all" else (args.split,)
+    all_results: list[dict] = []
+    manifests_by_split = {}
+    for split in splits:
+        manifests = load_split_manifests(root, split)
+        manifests_by_split[split] = manifests
+        groups: dict[tuple[str, str], list[dict[str, str]]] = defaultdict(list)
+        for row in manifests["rgb"].values():
+            groups[(row["subject"], row["session"])].append(row)
+        all_results.extend(
+            build_sequence(
+                group=group,
+                rows=rows,
+                manifests=manifests,
+                output_root=output_root,
+                class_names=class_names,
+                seed=args.seed,
+                imu_hz=args.imu_hz,
+                split=split,
+                dry_run=args.dry_run,
+                force=args.force,
+            )
+            for group, rows in sorted(groups.items())
         )
-        for group, rows in sorted(groups.items())
-    ]
+
     summary = {
         "protocol": "x_subject",
-        "split": "val",
-        "num_clips": len(manifests["rgb"]),
-        "num_sequences": len(results),
-        "num_frames": sum(int(row["num_frames"]) for row in results),
-        "num_events": sum(int(row["num_events"]) for row in results),
+        "split": args.split,
+        "num_clips": sum(len(data["rgb"]) for data in manifests_by_split.values()),
+        "num_sequences": len(all_results),
+        "num_frames": sum(int(row["num_frames"]) for row in all_results),
+        "num_events": sum(int(row["num_events"]) for row in all_results),
         "has_background": False,
-        "sequences": results,
+        "sequences": all_results,
     }
     if not args.dry_run:
         output_root.mkdir(parents=True, exist_ok=True)
@@ -358,10 +374,11 @@ def main() -> int:
         write_csv(
             temp_manifest,
             (
-                "sequence_id", "subject", "trial", "num_events", "num_frames",
-                "num_imu_samples", "duration_sec", "fps", "directory", "status",
+                "sequence_id", "subject", "trial", "split", "num_events",
+                "num_frames", "num_imu_samples", "duration_sec", "fps",
+                "directory", "status",
             ),
-            results,
+            all_results,
         )
         os.replace(temp_manifest, output_root / "manifest.csv")
         (output_root / "summary.json").write_text(

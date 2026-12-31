@@ -57,6 +57,7 @@ FUSION_VARIANTS = {
     "C6": dict(fusion_method="sum", temporal_attention=False,
                modality_attention=True),
     "C7": dict(fusion_method="sum"),
+    "C7-MD": dict(fusion_method="sum"),
     # Reliability and residual progression.
     "D1": dict(fusion_method="sum"),
     "D2": dict(fusion_method="fixed"),
@@ -153,9 +154,12 @@ class FTMTLayer(nn.Module):
         return nn.Sequential(nn.Linear(width, hidden), nn.GELU(), nn.Dropout(dropout),
                              nn.Linear(hidden, width), nn.Dropout(dropout))
 
-    def forward(self, x: torch.Tensor, return_attention: bool = False
+    def forward(self, x: torch.Tensor, return_attention: bool = False,
+                modality_mask: torch.Tensor | None = None
                 ) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
         # x: B,M,K,D; temporal attention does not mix modality streams.
+        # modality_mask: optional (B,M) bool, True = modality observed. Missing
+        # modalities are excluded as keys/values of the modality operator.
         batch, modalities, tokens, width = x.shape
         temporal = x.reshape(batch * modalities, tokens, width)
         if self.use_temporal_attention:
@@ -209,10 +213,27 @@ class FTMTLayer(nn.Module):
                     torch.eye(modalities, dtype=torch.bool, device=cross_modal.device)
                     if self.modality_operator == "cross" else None
                 )
-                modal_out, modal_map = self.modality_attention(
-                    cross_modal, cross_modal, cross_modal, attn_mask=attn_mask,
-                    need_weights=return_attention
-                )
+                if modality_mask is not None:
+                    # (B*K, M, M) boolean mask: block keys of missing modalities.
+                    key_missing = (~modality_mask).repeat_interleave(tokens, dim=0)
+                    full = key_missing[:, None, :].expand(-1, modalities, -1)
+                    if attn_mask is not None:
+                        full = full | attn_mask[None]
+                    # Queries with no valid key get a zero update instead of NaN.
+                    no_key = full.all(dim=-1)
+                    full = full & ~no_key[..., None]
+                    attn_mask = full.repeat_interleave(
+                        self.modality_attention.num_heads, dim=0)
+                    modal_out, modal_map = self.modality_attention(
+                        cross_modal, cross_modal, cross_modal, attn_mask=attn_mask,
+                        need_weights=return_attention
+                    )
+                    modal_out = modal_out.masked_fill(no_key[..., None], 0.0)
+                else:
+                    modal_out, modal_map = self.modality_attention(
+                        cross_modal, cross_modal, cross_modal, attn_mask=attn_mask,
+                        need_weights=return_attention
+                    )
         else:
             modal_out = torch.zeros_like(cross_modal)
             modal_map = (cross_modal.new_zeros(batch * tokens, modalities, modalities)
@@ -246,16 +267,23 @@ class ReliabilityAwareHierarchicalFusion(nn.Module):
                  use_modality_embedding: bool = True,
                  use_time_embedding: bool = True,
                  use_auxiliary: bool = True,
-                 fixed_weights: tuple[float, ...] = (1 / 3, 1 / 3, 1 / 3),
+                 fixed_weights: tuple[float, ...] | None = None,
                  temporal_operator: str = "self",
-                 modality_operator: str = "self"):
+                 modality_operator: str = "self",
+                 modalities: tuple[str, ...] | None = None):
         super().__init__()
-        missing = set(self.MODALITIES) - set(input_dims)
+        self.modalities = self.MODALITIES if modalities is None else tuple(modalities)
+        if not self.modalities or len(set(self.modalities)) != len(self.modalities):
+            raise ValueError("modalities must contain unique modality names")
+        unknown = set(self.modalities) - set(self.MODALITIES)
+        if unknown:
+            raise ValueError(f"Unknown modalities: {sorted(unknown)}")
+        missing = set(self.modalities) - set(input_dims)
         if missing:
             raise ValueError(f"Missing feature dimensions: {sorted(missing)}")
         if depth < 1 or tokens < 1:
             raise ValueError("FTMT depth and token count must be positive")
-        self.modalities = self.MODALITIES
+        modality_count = len(self.modalities)
         self.tokens, self.quality_dim = tokens, quality_dim
         if residual_fusion and residual_mode == "none":
             residual_mode = "mean_learnable"
@@ -274,7 +302,9 @@ class ReliabilityAwareHierarchicalFusion(nn.Module):
             for name in self.modalities
         })
         self.time_embedding = nn.Parameter(torch.zeros(1, 1, tokens, d_model))
-        self.modality_embedding = nn.Parameter(torch.zeros(1, 3, 1, d_model))
+        self.modality_embedding = nn.Parameter(
+            torch.zeros(1, modality_count, 1, d_model)
+        )
         nn.init.trunc_normal_(self.time_embedding, std=0.02)
         nn.init.trunc_normal_(self.modality_embedding, std=0.02)
         self.ftmt = nn.ModuleList([
@@ -294,11 +324,20 @@ class ReliabilityAwareHierarchicalFusion(nn.Module):
             nn.Linear(d_model + gate_extra, d_model // 2),
             nn.GELU(), nn.Dropout(dropout), nn.Linear(d_model // 2, 1)
         ) if fusion_method in {"learned", "quality_gate"} else None
+        if fixed_weights is None:
+            fixed_weights = (1 / modality_count,) * modality_count
         weights = torch.as_tensor(fixed_weights, dtype=torch.float32)
-        if weights.numel() != 3 or torch.any(weights < 0) or weights.sum() <= 0:
-            raise ValueError("fixed_weights must contain 3 nonnegative values with positive sum")
+        if (weights.numel() != modality_count or torch.any(weights < 0)
+                or weights.sum() <= 0):
+            raise ValueError(
+                f"fixed_weights must contain {modality_count} nonnegative values "
+                "with positive sum"
+            )
         self.register_buffer("fixed_weights", weights / weights.sum())
-        self.global_weights = nn.Parameter(torch.zeros(3)) if fusion_method == "global" else None
+        self.global_weights = (
+            nn.Parameter(torch.zeros(modality_count))
+            if fusion_method == "global" else None
+        )
         self.action_head = nn.Linear(d_model, num_classes)
         self.boundary_head = nn.Linear(d_model, 2) if boundary_head else None
 
@@ -317,7 +356,8 @@ class ReliabilityAwareHierarchicalFusion(nn.Module):
             self.register_buffer("residual_scale", torch.ones(()))
         if fusion_method == "concat":
             self.concat_projection = nn.Sequential(
-                nn.Linear(3 * d_model, d_model), nn.LayerNorm(d_model), nn.GELU()
+                nn.Linear(modality_count * d_model, d_model),
+                nn.LayerNorm(d_model), nn.GELU()
             )
         if not use_auxiliary:
             self.auxiliary_heads = nn.ModuleDict()
@@ -335,7 +375,11 @@ class ReliabilityAwareHierarchicalFusion(nn.Module):
 
     def forward(self, features: dict[str, torch.Tensor],
                 quality: dict[str, torch.Tensor] | None = None,
-                return_attention: bool = False) -> dict[str, object]:
+                return_attention: bool = False,
+                modality_mask: torch.Tensor | None = None) -> dict[str, object]:
+        """modality_mask: optional (B,M) bool in ``self.modalities`` order;
+        True = observed. Missing modalities are excluded from modality
+        attention and from the fusion weights (mask-aware fusion)."""
         absent = set(self.modalities) - set(features)
         if absent:
             raise ValueError(f"Missing feature sequences: {sorted(absent)}")
@@ -348,7 +392,8 @@ class ReliabilityAwareHierarchicalFusion(nn.Module):
             x = x + self.modality_embedding
         attention_maps = []
         for layer in self.ftmt:
-            x, maps = layer(x, return_attention=return_attention)
+            x, maps = layer(x, return_attention=return_attention,
+                            modality_mask=modality_mask)
             if return_attention:
                 attention_maps.append(maps)
 
@@ -362,22 +407,34 @@ class ReliabilityAwareHierarchicalFusion(nn.Module):
             else:
                 quality_scores.append(x.new_zeros(x.shape[0], self.tokens))
         quality_score_tensor = torch.stack(quality_scores, dim=-1)
+        modality_count = len(self.modalities)
 
+        if modality_mask is not None:
+            present = modality_mask.to(x.dtype).view(x.shape[0], modality_count, 1, 1)
+            x = x * present
         if self.fusion_method == "concat":
             fused = self.concat_projection(x.permute(0, 2, 1, 3).flatten(2))
-            modality_weights = x.new_full((x.shape[0], self.tokens, 3), 1 / 3)
+            modality_weights = x.new_full(
+                (x.shape[0], self.tokens, modality_count), 1 / modality_count
+            )
         elif self.fusion_method == "sum":
             fused = x.sum(dim=1)
-            modality_weights = x.new_full((x.shape[0], self.tokens, 3), 1 / 3)
-        elif self.fusion_method == "fixed":
-            modality_weights = self.fixed_weights.view(1, 1, 3).expand(
-                x.shape[0], self.tokens, 3
+            if modality_mask is not None:
+                count = modality_mask.sum(dim=1).clamp_min(1).to(x.dtype)
+                fused = fused * (modality_count / count).view(-1, 1, 1)
+            modality_weights = x.new_full(
+                (x.shape[0], self.tokens, modality_count), 1 / modality_count
             )
-            fused = (modality_weights.transpose(1, 2).unsqueeze(-1) * x).sum(dim=1)
-        elif self.fusion_method == "global":
-            modality_weights = self.global_weights.softmax(dim=0).view(1, 1, 3).expand(
-                x.shape[0], self.tokens, 3
+        elif self.fusion_method in {"fixed", "global"}:
+            base = (self.fixed_weights if self.fusion_method == "fixed"
+                    else self.global_weights.softmax(dim=0))
+            modality_weights = base.view(1, 1, modality_count).expand(
+                x.shape[0], self.tokens, modality_count
             )
+            if modality_mask is not None:
+                modality_weights = modality_weights * modality_mask[:, None, :].to(x.dtype)
+                modality_weights = modality_weights / modality_weights.sum(
+                    dim=-1, keepdim=True).clamp_min(1e-8)
             fused = (modality_weights.transpose(1, 2).unsqueeze(-1) * x).sum(dim=1)
         else:
             gate_inputs = []
@@ -391,10 +448,18 @@ class ReliabilityAwareHierarchicalFusion(nn.Module):
             gate_logits = torch.stack([
                 self.reliability_gate(g).squeeze(-1) for g in gate_inputs
             ], dim=1)
+            if modality_mask is not None:
+                gate_logits = gate_logits.masked_fill(
+                    ~modality_mask[:, :, None], torch.finfo(gate_logits.dtype).min)
             modality_weights = gate_logits.softmax(dim=1).transpose(1, 2)
             fused = (modality_weights.transpose(1, 2).unsqueeze(-1) * x).sum(dim=1)
         if self.residual_mode != "none":
-            fused = fused + self.residual_scale * x.mean(dim=1)
+            if modality_mask is not None:
+                count = modality_mask.sum(dim=1).clamp_min(1).to(x.dtype)
+                mean = x.sum(dim=1) / count.view(-1, 1, 1)
+            else:
+                mean = x.mean(dim=1)
+            fused = fused + self.residual_scale * mean
 
         output: dict[str, object] = {
             "action_logits": self.action_head(fused),

@@ -236,9 +236,6 @@ data/UTD-MHAD
 *.onnx
 # Other output files remain available to Git.
 
-tests/
-!tests/
-tests/*
-!tests/test_rgb_locality_sampler.py
 docs/MMAct_Continuous_Multimodal_HAR_Implementation_Comparison.md
 docs/MMAct_Continuous_Multimodal_HAR_Paper.md
+outputs/cache

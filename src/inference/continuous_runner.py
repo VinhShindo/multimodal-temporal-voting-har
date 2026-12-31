@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 from tqdm import tqdm
 
+from src.data.continuous_windows import MINIMUM_IMU_VALID_FRACTION
 from src.inference.sliding_window import generate_windows
 from src.inference.predictor import ContinuousPredictor
 from src.inference.continuous_decoder import (
@@ -23,7 +24,6 @@ from src.postprocess.pipeline import (
 )
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-MINIMUM_IMU_VALID_FRACTION = 0.8
 
 
 def has_existing_output_session(session_dir, output_root, active_log=None):
@@ -263,7 +263,7 @@ def run_continuous(
         skeleton_entry.get("has_confidence", True)
     )
     imu_entry = predictor.models.get("imu", {})
-    imu_channels = int(imu_entry.get("in_channels", 3))
+    imu_channels = int(imu_entry.get("raw_channels", 3))
     if (
         normalized_skeleton is not None
         and raw_skeleton is not None

@@ -1,0 +1,29 @@
+[16:27:18] ======================================================================
+[16:27:18]   EVAL — 20261230_162718_cam4_next5_r0_eval
+[16:27:18] ======================================================================
+[16:27:18]   Source split: test
+[16:27:19] Sessions to eval: 5
+
+[16:28:11]   [cam4_subject1_scene1_session3] dur=418.8s gt=26 pred=28  ignored=0 segments/0.0s  frame_acc=0.7879  seg_f1=0.5926  bg_f1=0.8478  iou=0.7097  bound_f1=0.1296
+[16:28:12]   [cam4_subject1_scene3_session1] dur=299.3s gt=7 pred=25  ignored=2 segments/17.2s  frame_acc=0.8020  seg_f1=0.4000  bg_f1=0.8696  iou=0.8227  bound_f1=0.2373
+[16:28:12]   [cam4_subject1_scene3_session2] dur=156.1s gt=7 pred=16  ignored=2 segments/20.1s  frame_acc=0.8209  seg_f1=0.6316  bg_f1=0.8483  iou=0.8134  bound_f1=0.1579
+[16:28:13]   [cam4_subject1_scene3_session3] dur=161.7s gt=7 pred=15  ignored=2 segments/19.4s  frame_acc=0.7367  seg_f1=0.4211  bg_f1=0.7911  iou=0.8434  bound_f1=0.2105
+[16:28:13]   [cam4_subject1_scene4_session1] dur=738.4s gt=28 pred=35  ignored=0 segments/0.0s  frame_acc=0.8558  seg_f1=0.4762  bg_f1=0.9063  iou=0.7776  bound_f1=0.2381
+[16:28:13] 
+[16:28:13] ======================================================================
+[16:28:13]   SUMMARY
+[16:28:13] ======================================================================
+[16:28:13]   Sessions:           5
+[16:28:13]   Frame-wise acc:     0.8007
+[16:28:13]   Background F1:      0.8526
+[16:28:13]   Background Prec.:   0.8792
+[16:28:13]   Background Recall:  0.8400
+[16:28:13]   Segment F1:         0.5043
+[16:28:13]   Segment Precision:  0.4188
+[16:28:13]   Segment Recall:     0.6874
+[16:28:13]   Mean temporal IoU:  0.7934
+[16:28:13]   Boundary F1:        0.1947
+[16:28:13]   Boundary Precision: 0.1573
+[16:28:13]   Boundary Recall:    0.2805
+[16:28:13] 
+[16:28:13]   Run dir: outputs/runs/continuous_eval/20261230_162718_cam4_next5_r0_eval

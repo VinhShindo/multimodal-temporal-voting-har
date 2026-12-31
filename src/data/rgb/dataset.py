@@ -241,17 +241,29 @@ class RGBDataset(Dataset):
 
         self.df = df.reset_index(drop=True)
         self.paths = []
+        self.session_cache_paths = []
         for _, row in self.df.iterrows():
             cache_path = row.get("rgb_cache_path", "")
             cache_path = "" if pd.isna(cache_path) else str(cache_path)
             video_path = str(row["rgb_path"])
             self.paths.append(cache_path if cache_path and Path(cache_path).is_file()
                               else video_path)
+            session_cache_path = row.get("rgb_session_cache_path", "")
+            session_cache_path = (
+                "" if pd.isna(session_cache_path) else str(session_cache_path)
+            )
+            if session_cache_path and not Path(session_cache_path).is_file():
+                raise FileNotFoundError(
+                    f"RGB session cache does not exist: {session_cache_path}"
+                )
+            self.session_cache_paths.append(session_cache_path)
         self.num_frames = self.cfg["sampling"]["num_frames"]
         self.size = self.cfg["transform"]["resize"]
         self.augment = augment
         self.use_nvdec = use_nvdec
         self.windowed = "window_sec" in self.df.columns
+        if any(self.session_cache_paths) and not self.windowed:
+            raise ValueError("RGB session caches require a windowed manifest")
         self._window_reader_path = None
         self._window_reader = None
         self._window_reader_fps = 0.0
@@ -259,7 +271,8 @@ class RGBDataset(Dataset):
         self._window_reader_backend = None
         self._cache = None
         self._frame_index_plan = None
-        if self.use_nvdec and self.windowed and self.augment:
+        if (self.windowed and self.augment
+                and (self.use_nvdec or any(self.session_cache_paths))):
             self._frame_index_plan = torch.zeros(
                 (len(self.df), self.num_frames), dtype=torch.int32
             ).share_memory_()
@@ -267,6 +280,10 @@ class RGBDataset(Dataset):
         # per-worker LRU. This avoids preloading all clips into RAM while
         # avoiding repeated open/close overhead for frequently sampled clips.
         self.cache_max_clips = max(0, int(cache_max_clips))
+        if any(self.session_cache_paths):
+            self.cache_max_clips = max(
+                self.cache_max_clips, len(set(self.session_cache_paths) - {""})
+            )
         self._mmap_cache = OrderedDict()
         self._shared_seed = torch.full(
             (), -1, dtype=torch.int64
@@ -369,6 +386,22 @@ class RGBDataset(Dataset):
             self._mmap_cache[path] = cached
             if len(self._mmap_cache) > self.cache_max_clips:
                 self._mmap_cache.popitem(last=False)
+        else:
+            self._mmap_cache.move_to_end(path)
+        return cached
+
+    def _get_session_cached_frames(self, path: str):
+        cached = self._mmap_cache.get(path)
+        if cached is None:
+            cached = np.load(path, mmap_mode="r", allow_pickle=False)
+            if (cached.ndim != 4 or cached.shape[1:] !=
+                    (self.size, self.size, 3) or cached.dtype != np.uint8):
+                raise ValueError(
+                    f"Invalid RGB session cache {path}: expected uint8 "
+                    f"(T, {self.size}, {self.size}, 3), got "
+                    f"{cached.dtype} {cached.shape}"
+                )
+            self._mmap_cache[path] = cached
         else:
             self._mmap_cache.move_to_end(path)
         return cached
@@ -551,7 +584,7 @@ class RGBDataset(Dataset):
         grouped = defaultdict(list)
         for position, idx in enumerate(indices):
             path = self.paths[idx]
-            if Path(path).suffix.lower() == ".npy":
+            if self.session_cache_paths[idx] or Path(path).suffix.lower() == ".npy":
                 outputs[position] = self[idx]
             else:
                 grouped[path].append((position, idx))
@@ -579,7 +612,26 @@ class RGBDataset(Dataset):
         end_sec = float(row["end_sec"]) if self.windowed else None
 
         try:
-            if Path(path).suffix.lower() == ".npy":
+            session_cache_path = self.session_cache_paths[idx]
+            if session_cache_path:
+                cached = self._get_session_cached_frames(session_cache_path)
+                start, end = _frame_range(
+                    len(cached),
+                    float(row["fps"]),
+                    start_sec,
+                    end_sec,
+                )
+                if self._frame_index_plan is not None and self.augment:
+                    indices = self._frame_index_plan[idx].numpy().astype(
+                        np.int64, copy=False
+                    )
+                    indices = np.clip(indices, start, end - 1)
+                else:
+                    indices = sample_frame_indices(
+                        end - start, self.num_frames, self.augment
+                    ) + start
+                frames = np.asarray(cached[indices])
+            elif Path(path).suffix.lower() == ".npy":
                 cached = self._get_cached_frames(idx, path)
                 indices = sample_frame_indices(
                     len(cached), self.num_frames, self.augment)

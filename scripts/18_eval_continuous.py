@@ -11,8 +11,8 @@ import numpy as np
 
 from src.common.run_logger import RunLogger
 from src.evaluation.continuous_metrics import (
-    frame_wise_accuracy, background_metrics, match_segments, boundary_metrics,
-    load_gt_segments,
+    frame_wise_accuracy, frame_wise_action_macro_f1, background_metrics,
+    match_segments, boundary_metrics, load_gt_segments,
 )
 from src.inference.continuous_runner import select_sessions_by_source_split
 from src.postprocess.linking import Segment
@@ -33,7 +33,11 @@ def main():
         help="Evaluate validation sessions by default; use all for external sets",
     )
     ap.add_argument("--tag", default="eval")
+    ap.add_argument("--bootstrap-samples", type=int, default=1000,
+                    help="Bootstrap resamples for 95% session-level confidence intervals")
     args = ap.parse_args()
+    if args.bootstrap_samples < 1:
+        raise ValueError("--bootstrap-samples must be positive")
 
     run = RunLogger(
         "continuous_eval",
@@ -100,6 +104,9 @@ def main():
         fw = frame_wise_accuracy(
             preds, gt, duration, fps=fps, ignored_intervals=ignored_intervals
         )
+        frame_macro_f1 = frame_wise_action_macro_f1(
+            preds, gt, duration, fps=fps, ignored_intervals=ignored_intervals
+        )
         bg = background_metrics(
             preds, gt, duration, fps=fps, ignored_intervals=ignored_intervals
         )
@@ -124,7 +131,8 @@ def main():
                 "n_gt": len(gt), "n_pred": len(preds),
                 "n_ignored_gt": len(ignored_intervals),
                 "ignored_seconds": ignored_seconds,
-                "frame_acc": fw, "seg_f1": sm["f1"],
+                "frame_acc": fw, "frame_macro_f1": frame_macro_f1,
+                "seg_f1": sm["f1"],
                 "background_f1": bg["f1"] if has_background else None,
                 "background_prec": bg["precision"] if has_background else None,
                 "background_rec": bg["recall"] if has_background else None,
@@ -140,7 +148,8 @@ def main():
         )
         run.info(f"  [{sid}] dur={duration:.1f}s gt={len(gt)} pred={len(preds)}  "
                  f"ignored={len(ignored_intervals)} segments/{ignored_seconds:.1f}s  "
-                 f"frame_acc={fw:.4f}  seg_f1={sm['f1']:.4f}  "
+                 f"frame_acc={fw:.4f}  frame_macro_f1={frame_macro_f1:.4f}  "
+                 f"seg_f1={sm['f1']:.4f}  "
                  f"bg_f1={background_f1}  "
                  f"iou={sm['mean_iou']:.4f}  bound_f1={bm['f1']:.4f}")
 
@@ -148,6 +157,22 @@ def main():
         raise ValueError(f"No continuous sessions to evaluate under {run_dir}")
 
     def mean(k): return float(np.mean([r[k] for r in rows]))
+    total_duration = float(sum(r["duration"] for r in rows))
+
+    def duration_weighted_mean(key):
+        return float(sum(r["duration"] * r[key] for r in rows) / total_duration)
+
+    def bootstrap_ci(key):
+        rng = np.random.default_rng(42)
+        values = np.asarray([r[key] for r in rows], dtype=np.float64)
+        means = np.asarray([
+            rng.choice(values, size=len(values), replace=True).mean()
+            for _ in range(args.bootstrap_samples)
+        ])
+        return (
+            float(np.quantile(means, 0.025)),
+            float(np.quantile(means, 0.975)),
+        )
     background_rows = [row for row in rows if row["background_frames"] > 0]
 
     def mean_background(key):
@@ -160,6 +185,10 @@ def main():
         "n_ignored_gt": sum(r["n_ignored_gt"] for r in rows),
         "ignored_seconds": sum(r["ignored_seconds"] for r in rows),
         "mean_frame_acc":  mean("frame_acc"),
+        "mean_frame_macro_f1": mean("frame_macro_f1"),
+        "duration_weighted_frame_acc": duration_weighted_mean("frame_acc"),
+        "duration_weighted_seg_f1": duration_weighted_mean("seg_f1"),
+        "duration_weighted_bound_f1": duration_weighted_mean("bound_f1"),
         "n_background_sessions": len(background_rows),
         "mean_background_f1": mean_background("background_f1"),
         "mean_background_precision": mean_background("background_prec"),
@@ -172,6 +201,9 @@ def main():
         "mean_bound_prec": mean("bound_prec"),
         "mean_bound_rec":  mean("bound_rec"),
     }
+    summary["frame_acc_ci95"] = bootstrap_ci("frame_acc")
+    summary["seg_f1_ci95"] = bootstrap_ci("seg_f1")
+    summary["bound_f1_ci95"] = bootstrap_ci("bound_f1")
 
     with open(run.path / "per_session.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
@@ -186,6 +218,19 @@ def main():
     run.info("=" * 70)
     run.info(f"  Sessions:           {summary['n_sessions']}")
     run.info(f"  Frame-wise acc:     {summary['mean_frame_acc']:.4f}")
+    run.info(f"  Frame Macro-F1:     {summary['mean_frame_macro_f1']:.4f}")
+    run.info(
+        "  Duration-weighted frame acc: "
+        f"{summary['duration_weighted_frame_acc']:.4f}"
+    )
+    run.info(
+        "  Duration-weighted segment F1: "
+        f"{summary['duration_weighted_seg_f1']:.4f}"
+    )
+    run.info(
+        "  Duration-weighted boundary F1: "
+        f"{summary['duration_weighted_bound_f1']:.4f}"
+    )
     run.info(
         "  Background F1:      "
         + (
@@ -217,6 +262,21 @@ def main():
     run.info(f"  Boundary F1:        {summary['mean_bound_f1']:.4f}")
     run.info(f"  Boundary Precision: {summary['mean_bound_prec']:.4f}")
     run.info(f"  Boundary Recall:    {summary['mean_bound_rec']:.4f}")
+    run.info(
+        "  Frame acc 95% CI:   "
+        f"[{summary['frame_acc_ci95'][0]:.4f}, "
+        f"{summary['frame_acc_ci95'][1]:.4f}]"
+    )
+    run.info(
+        "  Segment F1 95% CI:  "
+        f"[{summary['seg_f1_ci95'][0]:.4f}, "
+        f"{summary['seg_f1_ci95'][1]:.4f}]"
+    )
+    run.info(
+        "  Boundary F1 95% CI: "
+        f"[{summary['bound_f1_ci95'][0]:.4f}, "
+        f"{summary['bound_f1_ci95'][1]:.4f}]"
+    )
     run.info("")
     run.info(f"  Run dir: {run.path}")
 

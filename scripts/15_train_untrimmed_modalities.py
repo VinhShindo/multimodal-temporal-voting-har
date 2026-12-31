@@ -119,7 +119,6 @@ def main() -> None:
                 "--benchmark-seeds", *map(str, pending_seeds),
                 "--benchmark-tag-prefix", "x_session_untrimmed",
                 "--epochs", str(rgb_epochs),
-                "--locality-sampler",
                 "--nvdec",
             ]
             print(
@@ -164,7 +163,6 @@ def main() -> None:
                     "--epochs", str(DEFAULT_UNTRIMMED_RGB_EPOCHS)
                 ])
             if modality == "rgb":
-                command.append("--locality-sampler")
                 command.append("--nvdec")
             print(f"[Train] seed={seed} modality={modality}", flush=True)
             subprocess.run(command, cwd=ROOT, check=True)

@@ -32,6 +32,50 @@ def frame_wise_accuracy(
     return float((pl[valid] == gl[valid]).mean()) if valid.any() else 0.0
 
 
+def frame_wise_action_macro_f1(
+    pred_segs, gt_segs, duration, fps=30.0, ignored_intervals=None
+) -> float:
+    """Macro-F1 over action classes, excluding the background label."""
+    n = int(round(duration * fps))
+    if n <= 0:
+        return 0.0
+    pred = np.full(n, -1, dtype=np.int32)
+    gt = np.full(n, -1, dtype=np.int32)
+    for segment in pred_segs:
+        start = max(0, int(segment.start * fps))
+        end = min(n, int(segment.end * fps))
+        pred[start:end] = segment.class_id
+    for segment in gt_segs:
+        start = max(0, int(segment.start * fps))
+        end = min(n, int(segment.end * fps))
+        gt[start:end] = segment.class_id
+
+    valid = np.ones(n, dtype=bool)
+    for start, end in ignored_intervals or ():
+        valid[max(0, int(np.floor(start * fps))):
+              min(n, int(np.ceil(end * fps)))] = False
+    if not valid.any():
+        return 0.0
+    pred, gt = pred[valid], gt[valid]
+    classes = np.unique(np.concatenate((
+        gt[gt >= 0],
+        pred[pred >= 0],
+    )))
+    if classes.size == 0:
+        return 0.0
+
+    scores = []
+    for class_id in classes:
+        true_positive = np.count_nonzero((gt == class_id) & (pred == class_id))
+        false_positive = np.count_nonzero((gt != class_id) & (pred == class_id))
+        false_negative = np.count_nonzero((gt == class_id) & (pred != class_id))
+        denominator = 2 * true_positive + false_positive + false_negative
+        scores.append(
+            2 * true_positive / denominator if denominator else 0.0
+        )
+    return float(np.mean(scores))
+
+
 def background_metrics(
     pred_segs, gt_segs, duration, fps=30.0, ignored_intervals=None
 ):

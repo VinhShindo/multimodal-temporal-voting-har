@@ -7,6 +7,7 @@ Example:
 """
 import argparse
 import hashlib
+import inspect
 import json
 import os
 import random
@@ -25,7 +26,7 @@ import torch
 import yaml
 from sklearn.metrics import f1_score
 from torch import nn
-from torch.utils.data import Dataset, DataLoader
+from torch.utils.data import Dataset, DataLoader, Subset
 
 from src.common.run_logger import RunLogger, load_class_names
 from src.data.rgb.dataset import RGBDataset
@@ -224,14 +225,19 @@ def _load_backbones(args, device, imu_stats):
     sk_arch = sk_ckpt.get("arch", sc.get("arch", "ctrgcn_head"))
     stream = sk_ckpt.get("stream", args.skeleton_stream or "rich")
     sk_channels = int(sk_ckpt.get("in_channels", 11 if stream == "rich" else 6))
+    sk_num_joints = int(sc.get("num_joints", 17))
+    sk_target_len = int(sk_ckpt.get("target_len", sc.get("target_len", 64)))
     sk_classes = int(sc.get("num_classes", 35))
-    skeleton = build_skeleton_model(sk_arch, sk_classes, 17, sk_channels,
-                                    target_len=64,
+    skeleton = build_skeleton_model(sk_arch, sk_classes, sk_num_joints, sk_channels,
+                                    target_len=sk_target_len,
                                     dropout=float(sc.get("dropout", 0.4)),
                                     tf_depth=int(sc.get("tf_depth", 2)),
                                     tf_heads=int(sc.get("tf_heads", 4)),
                                     drop_path=float(sc.get("drop_path", 0.1)),
-                                    part_drop=float(sc.get("part_drop", 0.1)))
+                                    part_drop=float(sc.get("part_drop", 0.1)),
+                                    graph_edges=sc.get("graph_edges"),
+                                    graph_center=sc.get("graph_center"),
+                                    parts=sc.get("parts"))
     skeleton.load_state_dict(sk_ckpt["model_state"])
     specs["skeleton"] = (skeleton.to(device).eval(), sk_classes)
 
@@ -310,7 +316,6 @@ def _feature_cache_signature(args, train_manifest: Path,
     )
     run_paths = (args.rgb_run, args.skeleton_run, args.imu_run)
     pipeline_paths = (
-        Path(__file__),
         ROOT / "src" / "data" / "rgb" / "dataset.py",
         ROOT / "src" / "data" / "skeleton" / "dataset.py",
         ROOT / "src" / "data" / "imu" / "dataset.py",
@@ -353,6 +358,14 @@ def _feature_cache_signature(args, train_manifest: Path,
         },
         "feature_pipeline": {
             str(path.resolve()): _file_digest(path) for path in pipeline_paths
+        },
+        "feature_extraction_code": {
+            name: hashlib.sha256(inspect.getsource(function).encode()).hexdigest()
+            for name, function in (
+                ("aligned_dataset", AlignedFeatureDataset),
+                ("load_backbones", _load_backbones),
+                ("extract_features", extract_feature_batch),
+            )
         },
         "backbones": {
             modality: {
@@ -496,12 +509,159 @@ def _create_feature_cache(dataset: AlignedFeatureDataset, cache_dir: Path,
             shutil.rmtree(temporary_dir)
 
 
+def _validate_feature_cache(
+    cache: CachedFeatureDataset,
+    dataset: AlignedFeatureDataset,
+    split: str,
+    feature_dims: dict[str, int],
+) -> None:
+    metadata = json.loads(
+        (cache.cache_dir / "metadata.json").read_text(encoding="utf-8")
+    )
+    if metadata.get("split") != split:
+        raise ValueError(f"Feature cache split mismatch: {cache.cache_dir}")
+    expected_boundaries = np.stack([
+        dataset.boundary_map.get(
+            clip_id, np.zeros((8, 2), dtype=np.float32)
+        )
+        for clip_id in dataset.clip_ids
+    ]).astype(np.float32, copy=False)
+    expected_tokens = np.stack([
+        dataset.token_map.get(
+            clip_id, np.full(8, -100, dtype=np.int64)
+        )
+        for clip_id in dataset.clip_ids
+    ]).astype(np.int64, copy=False)
+    if not np.array_equal(cache.boundaries, expected_boundaries):
+        raise ValueError(f"Feature cache boundary targets mismatch: {cache.cache_dir}")
+    if not np.array_equal(cache.token_labels, expected_tokens):
+        raise ValueError(f"Feature cache token labels mismatch: {cache.cache_dir}")
+    for modality, dimension in feature_dims.items():
+        if cache.features[modality].shape[1:] != (8, dimension):
+            raise ValueError(
+                f"Cached {modality} features have shape "
+                f"{cache.features[modality].shape[1:]}, expected (8, {dimension})"
+            )
+        if cache.quality[modality].shape[1:] != (8, 2):
+            raise ValueError(
+                f"Cached {modality} quality has shape "
+                f"{cache.quality[modality].shape[1:]}, expected (8, 2)"
+            )
+
+
+def _feature_cache_probe_error(
+    cache: CachedFeatureDataset,
+    dataset: AlignedFeatureDataset,
+    backbones: dict,
+    device: torch.device,
+) -> str | None:
+    indices = sorted({0, len(dataset) // 2, len(dataset) - 1})
+    loader = DataLoader(
+        Subset(dataset, indices), batch_size=len(indices), shuffle=False,
+        num_workers=0,
+    )
+    batch = next(iter(loader))
+    with torch.inference_mode():
+        features, _, quality, _, _ = extract_feature_batch(
+            batch, backbones, device
+        )
+    for modality in MODALITIES:
+        cached_features = np.asarray(cache.features[modality][indices])
+        current_features = features[modality].detach().cpu().numpy()
+        relative_error = float(
+            np.linalg.norm(cached_features - current_features)
+            / max(np.linalg.norm(cached_features), 1e-12)
+        )
+        if not np.isfinite(relative_error) or relative_error > 5e-3:
+            return (
+                f"{modality} feature probe relative error "
+                f"{relative_error:.6g} exceeds 0.005"
+            )
+        cached_quality = np.asarray(cache.quality[modality][indices])
+        current_quality = quality[modality].detach().cpu().numpy()
+        if not np.allclose(
+                cached_quality, current_quality, rtol=1e-5, atol=1e-5):
+            return f"{modality} quality probe does not match"
+    return None
+
+
+def _find_compatible_feature_cache(
+    dataset: AlignedFeatureDataset,
+    cache_root: Path,
+    signature: str,
+    split: str,
+    feature_dims: dict[str, int],
+    backbones: dict,
+    device: torch.device,
+) -> CachedFeatureDataset | None:
+    if not cache_root.is_dir():
+        return None
+    matches = []
+    for candidate_root in sorted(cache_root.iterdir()):
+        if (not candidate_root.is_dir()
+                or candidate_root.name == signature):
+            continue
+        cache_dir = candidate_root / split
+        metadata_path = cache_dir / "metadata.json"
+        if not metadata_path.is_file():
+            continue
+        try:
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            candidate_signature = metadata.get("signature")
+            if (candidate_signature != candidate_root.name
+                    or metadata.get("split") != split):
+                raise ValueError("cache metadata does not match its directory")
+            cache = CachedFeatureDataset(
+                cache_dir, candidate_signature, dataset.clip_ids, dataset.labels
+            )
+            _validate_feature_cache(cache, dataset, split, feature_dims)
+        except (OSError, ValueError) as exc:
+            print(
+                f"[Feature cache] Skipping incompatible {cache_dir}: {exc}",
+                flush=True,
+            )
+            continue
+        probe_error = _feature_cache_probe_error(
+            cache, dataset, backbones, device
+        )
+        if probe_error:
+            print(
+                f"[Feature cache] Skipping incompatible {cache_dir}: "
+                f"{probe_error}",
+                flush=True,
+            )
+            continue
+        matches.append(cache)
+    if len(matches) > 1:
+        paths = ", ".join(str(cache.cache_dir) for cache in matches)
+        raise RuntimeError(
+            f"Multiple compatible {split} feature caches found: {paths}"
+        )
+    return matches[0] if matches else None
+
+
 def _get_feature_cache(dataset: AlignedFeatureDataset, cache_root: Path,
                        signature: str, split: str, backbones: dict,
-                       device: torch.device, batch_size: int) -> CachedFeatureDataset:
+                       feature_dims: dict[str, int], device: torch.device,
+                       batch_size: int) -> CachedFeatureDataset:
     cache_dir = cache_root / signature / split
     if cache_dir.exists():
         print(f"[Feature cache] Reusing {split}: {cache_dir}", flush=True)
+        cache = CachedFeatureDataset(
+            cache_dir, signature, dataset.clip_ids, dataset.labels
+        )
+        _validate_feature_cache(cache, dataset, split, feature_dims)
+        return cache
+    compatible_cache = _find_compatible_feature_cache(
+        dataset, cache_root, signature, split, feature_dims, backbones, device
+    )
+    if compatible_cache is not None:
+        print(
+            f"[Feature cache] Reusing verified {split} cache despite a "
+            f"fingerprint change: {compatible_cache.cache_dir}",
+            flush=True,
+        )
+        return compatible_cache
     else:
         print(
             f"[Feature cache] Extracting frozen-backbone features once for "
@@ -511,27 +671,71 @@ def _get_feature_cache(dataset: AlignedFeatureDataset, cache_root: Path,
         _create_feature_cache(
             dataset, cache_dir, signature, split, backbones, device, batch_size
         )
-    return CachedFeatureDataset(
-        cache_dir, signature, dataset.clip_ids, dataset.labels
-    )
+        cache = CachedFeatureDataset(
+            cache_dir, signature, dataset.clip_ids, dataset.labels
+        )
+        _validate_feature_cache(cache, dataset, split, feature_dims)
+        return cache
 
 
-def _move_cached_batch(batch, device: torch.device):
+def _move_cached_batch(batch, device: torch.device,
+                       modalities: tuple[str, ...] = MODALITIES):
     features, labels, quality, boundary, token_labels = batch
     return (
-        {name: value.to(device) for name, value in features.items()},
+        {name: features[name].to(device) for name in modalities},
         labels.to(device),
-        {name: value.to(device) for name, value in quality.items()},
+        {name: quality[name].to(device) for name in modalities},
         boundary.to(device),
         token_labels.to(device),
     )
 
 
+def _sample_modality_keep_mask(
+    batch_size: int,
+    modality_count: int,
+    probability: float,
+    mode: str,
+    device: torch.device,
+) -> tuple[torch.Tensor, torch.Tensor | None, torch.Tensor | None]:
+    if mode == "one_modality_per_sample":
+        selected = torch.rand(batch_size, device=device) < probability
+        dropped_modality = torch.randint(
+            modality_count, (batch_size,), device=device
+        )
+        keep = torch.ones(
+            batch_size, modality_count, dtype=torch.bool, device=device
+        )
+        rows = selected.nonzero(as_tuple=True)[0]
+        keep[rows, dropped_modality[rows]] = False
+        return keep, selected, dropped_modality
+
+    keep = torch.rand(batch_size, modality_count, device=device) >= probability
+    missing_rows = ~keep.any(dim=1)
+    if missing_rows.any():
+        keep[missing_rows, torch.randint(
+            0, modality_count, (int(missing_rows.sum()),), device=device
+        )] = True
+    return keep, None, None
+
+
+def _apply_modality_keep_mask(
+    features: dict[str, torch.Tensor],
+    quality: dict[str, torch.Tensor],
+    keep: torch.Tensor,
+    modalities: tuple[str, ...],
+) -> None:
+    for index, name in enumerate(modalities):
+        mask = keep[:, index].view(-1, 1, 1).to(features[name].dtype)
+        features[name] = features[name] * mask
+        quality[name] = quality[name] * mask
+
+
 def contrastive_alignment_loss(embeddings: dict[str, torch.Tensor],
                                temperature: float = 0.1,
-                               augmentation_std: float = 0.05) -> torch.Tensor:
-    """NT-Xent over two augmented views and three same-sample modalities."""
-    values = torch.stack([embeddings[name] for name in ("rgb", "skeleton", "imu")], dim=1)
+                               augmentation_std: float = 0.05,
+                               modalities: tuple[str, ...] = MODALITIES) -> torch.Tensor:
+    """NT-Xent over two augmented views and same-sample modality embeddings."""
+    values = torch.stack([embeddings[name] for name in modalities], dim=1)
     b, modalities, dim = values.shape
     view_a = F.normalize(values + torch.randn_like(values) * augmentation_std, dim=-1)
     view_b = F.normalize(values + torch.randn_like(values) * augmentation_std, dim=-1)
@@ -546,9 +750,10 @@ def contrastive_alignment_loss(embeddings: dict[str, torch.Tensor],
     return (log_denominator - log_positive).mean()
 
 
-def quality_attention_target(quality: dict[str, torch.Tensor], tokens: int):
+def quality_attention_target(quality: dict[str, torch.Tensor], tokens: int,
+                             modalities: tuple[str, ...] = MODALITIES):
     scores = []
-    for name in ("rgb", "skeleton", "imu"):
+    for name in modalities:
         q = F.adaptive_avg_pool1d(quality[name].transpose(1, 2), tokens).transpose(1, 2)
         if name == "imu":
             score = q[..., 0]
@@ -597,6 +802,7 @@ def main():
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--epochs", type=int, default=40)
     ap.add_argument("--batch-size", type=int, default=8)
+    ap.add_argument("--num-workers", type=int, default=0)
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--weight-decay", type=float, default=1e-4)
     ap.add_argument("--patience", type=int, default=8)
@@ -620,6 +826,8 @@ def main():
                     help="Matching validation token-label CSV")
     ap.add_argument("--tag", default=None)
     ap.add_argument("--variant", choices=sorted(FUSION_VARIANTS), default="D4")
+    ap.add_argument("--modalities", nargs="+", choices=MODALITIES, default=None,
+                    help="Modalities used by the fusion model (default: all three)")
     ap.add_argument("--selected-temporal-operator",
                     choices=("self", "causal", "local", "conv"), default="self",
                     help="Stage B winner used by Stage C/D variants")
@@ -633,6 +841,12 @@ def main():
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--modality-dropout", type=float, default=0.0,
                     help="Training-time per-sample modality dropout probability")
+    ap.add_argument(
+        "--modality-dropout-mode",
+        choices=("independent_per_modality", "one_modality_per_sample"),
+        default="independent_per_modality",
+        help="Drop modalities independently, or drop exactly one modality on selected samples",
+    )
     ap.add_argument("--feature-noise-std", type=float, default=0.0,
                     help="Training-time Gaussian corruption on temporal features")
     ap.add_argument("--output-root", default="outputs/runs",
@@ -643,6 +857,27 @@ def main():
                     help="Build/reuse train and validation feature caches, then exit")
     args = ap.parse_args()
 
+    if args.num_workers < 0:
+        ap.error("--num-workers must be nonnegative")
+    selected_modalities = tuple(args.modalities or MODALITIES)
+    if len(selected_modalities) not in (2, 3) or len(set(selected_modalities)) != len(selected_modalities):
+        ap.error("--modalities must select two distinct modalities or all three")
+    if not 0 <= args.modality_dropout < 1:
+        ap.error("--modality-dropout must be in [0, 1)")
+    if args.variant in {"C7-MD", "R0"}:
+        if set(selected_modalities) != set(MODALITIES):
+            ap.error(f"{args.variant} requires all three modalities")
+        if args.modality_dropout_mode != "one_modality_per_sample":
+            ap.error(
+                f"{args.variant} requires "
+                "--modality-dropout-mode one_modality_per_sample"
+            )
+        if args.modality_dropout <= 0:
+            ap.error(f"{args.variant} requires --modality-dropout greater than 0")
+    elif args.modality_dropout_mode != "independent_per_modality":
+        ap.error(
+            "one_modality_per_sample mode is reserved for C7-MD and R0"
+        )
     if args.fine_tune_backbones:
         raise ValueError(
             "--fine-tune-backbones is incompatible with a static feature cache"
@@ -736,23 +971,29 @@ def main():
         feature_cache_root = ROOT / feature_cache_root
     train_ds = _get_feature_cache(
         train_ds, feature_cache_root, feature_signature, "train", backbones,
-        device, args.batch_size
+        dims, device, args.batch_size
     )
     val_ds = _get_feature_cache(
         val_ds, feature_cache_root, feature_signature, "val", backbones,
-        device, args.batch_size
+        dims, device, args.batch_size
     )
     if args.cache_only:
+        used_signatures = {
+            train_ds.cache_dir.parent.name,
+            val_ds.cache_dir.parent.name,
+        }
         print(
             f"[Feature cache] Ready for {args.protocol}: "
-            f"{feature_cache_root / feature_signature}",
+            f"{', '.join(sorted(used_signatures))}",
             flush=True,
         )
         return
     train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True,
-                              num_workers=0, drop_last=False)
+                              num_workers=args.num_workers, drop_last=False,
+                              persistent_workers=args.num_workers > 0)
     val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False,
-                            num_workers=0, drop_last=False)
+                            num_workers=args.num_workers, drop_last=False,
+                            persistent_workers=args.num_workers > 0)
     variant_cfg = dict(FUSION_VARIANTS[args.variant])
     quality_dim = int(variant_cfg.pop("quality_dim", 2))
     if args.variant.startswith(("F", "R")):
@@ -760,10 +1001,30 @@ def main():
         variant_cfg["modality_operator"] = args.selected_modality_operator
     if args.variant.startswith("R"):
         variant_cfg["fusion_method"] = args.residual_base_operator
+    model_dims = {name: dims[name] for name in selected_modalities}
     model = ReliabilityAwareHierarchicalFusion(
-        dims, num_classes=num_classes, d_model=256, tokens=8, heads=4,
+        model_dims, num_classes=num_classes, d_model=256, tokens=8, heads=4,
         depth=2, quality_dim=quality_dim, dropout=0.1,
-        boundary_head=use_boundary_targets, **variant_cfg).to(device)
+        boundary_head=use_boundary_targets, modalities=selected_modalities,
+        **variant_cfg).to(device)
+    modality_dropout_config = {
+        "mode": args.modality_dropout_mode,
+        "probability": args.modality_dropout,
+    }
+    if args.modality_dropout_mode == "one_modality_per_sample":
+        modality_dropout_config.update({
+            "sampling_unit": "sample",
+            "missing_modality_selection": "uniform",
+            "expected_full_modality_fraction": 1.0 - args.modality_dropout,
+            "expected_single_missing_fraction": args.modality_dropout,
+            "expected_missing_fraction_per_modality": (
+                args.modality_dropout / len(selected_modalities)
+            ),
+            "expected_multiple_missing_fraction": 0.0,
+            "expected_all_missing_fraction": 0.0,
+        })
+    else:
+        modality_dropout_config["probability_per_modality"] = args.modality_dropout
     has_learned_gate = model.reliability_gate is not None
     warmup_epochs = (max(0, min(args.ftmt_warmup_epochs, args.epochs))
                      if args.variant in {"D4", "D6", "D7", "E1", "E2", "E3", "E6", "E7",
@@ -771,7 +1032,7 @@ def main():
                                          "R2", "X1", "X2", "X3", "X4", "X5"}
                      else 0)
     if warmup_epochs and has_learned_gate:
-        # Zero gate logits produce uniform alpha_m = 1/3 during FTMT warm-up.
+        # Zero gate logits produce uniform modality weights during FTMT warm-up.
         nn.init.zeros_(model.reliability_gate[-1].weight)
         nn.init.zeros_(model.reliability_gate[-1].bias)
         model.reliability_gate.requires_grad_(False)
@@ -783,7 +1044,7 @@ def main():
                                   weight_decay=args.weight_decay)
     criterion = nn.CrossEntropyLoss()
     run = RunLogger("hierarchical_fusion", output_root=args.output_root, config={
-        "protocol": args.protocol, "modalities": ["rgb", "skeleton", "imu"],
+        "protocol": args.protocol, "modalities": list(selected_modalities),
         "manifest_dir": (
             str(Path(args.manifest_dir).resolve()) if args.manifest_dir else None
         ),
@@ -795,7 +1056,7 @@ def main():
         "backbone_runs": {"rgb": args.rgb_run, "skeleton": args.skeleton_run,
                           "imu": args.imu_run},
         "skeleton_stream": stream, "imu_feature_set": feature_set,
-        "feature_dims": dims, "d_model": 256, "tokens": 8, "heads": 4,
+        "feature_dims": model_dims, "d_model": 256, "tokens": 8, "heads": 4,
         "depth": 2, "auxiliary_loss_weight": args.aux_weight,
         "quality_dim": quality_dim, "dropout": 0.1,
         "variant": args.variant, "variant_config": {
@@ -808,6 +1069,7 @@ def main():
             "use_modality_embedding": model.use_modality_embedding,
             "use_time_embedding": model.use_time_embedding,
             "use_auxiliary": model.use_auxiliary,
+            "modalities": list(selected_modalities),
         },
         "ftmt_warmup_epochs": warmup_epochs,
         "attention_weight": args.attention_weight,
@@ -818,11 +1080,21 @@ def main():
         "fine_tune_backbones": args.fine_tune_backbones,
         "feature_cache_root": str(feature_cache_root),
         "feature_cache_signature": feature_signature,
+        "feature_cache_used_signatures": {
+            "train": train_ds.cache_dir.parent.name,
+            "val": val_ds.cache_dir.parent.name,
+        },
+        "num_workers": args.num_workers,
         "seed": args.seed, "modality_dropout": args.modality_dropout,
+        "modality_dropout_config": modality_dropout_config,
         "feature_noise_std": args.feature_noise_std,
     }, tag=args.tag)
 
     best_f1, best_accuracy, best_weighted_f1, stale = -1.0, 0.0, 0.0, 0
+    modality_dropout_counts = torch.zeros(
+        len(selected_modalities), dtype=torch.long, device=device
+    )
+    modality_dropout_sample_opportunities = 0
     for epoch in range(args.epochs):
         if epoch == warmup_epochs and warmup_epochs and has_learned_gate:
             model.reliability_gate.requires_grad_(True)
@@ -831,20 +1103,30 @@ def main():
         total_loss = 0.0
         for batch in train_loader:
             features, labels, quality, boundary, token_labels = _move_cached_batch(
-                batch, device
+                batch, device, selected_modalities
             )
             if args.feature_noise_std > 0:
                 features = {name: value + torch.randn_like(value) * args.feature_noise_std
                             for name, value in features.items()}
             if args.modality_dropout > 0:
-                keep = torch.rand(labels.shape[0], 3, device=device) >= args.modality_dropout
-                missing_rows = ~keep.any(dim=1)
-                if missing_rows.any():
-                    keep[missing_rows, torch.randint(0, 3, (int(missing_rows.sum()),), device=device)] = True
-                for index, name in enumerate(("rgb", "skeleton", "imu")):
-                    mask = keep[:, index].view(-1, 1, 1).to(features[name].dtype)
-                    features[name] = features[name] * mask
-                    quality[name] = quality[name] * mask
+                keep, selected_for_dropout, dropped_modality = (
+                    _sample_modality_keep_mask(
+                        labels.shape[0], len(selected_modalities),
+                        args.modality_dropout, args.modality_dropout_mode, device,
+                    )
+                )
+                if selected_for_dropout is not None:
+                    modality_dropout_sample_opportunities += labels.shape[0]
+                    modality_ids = torch.arange(
+                        len(selected_modalities), device=device
+                    )
+                    modality_dropout_counts += (
+                        selected_for_dropout[:, None]
+                        & dropped_modality[:, None].eq(modality_ids)
+                    ).sum(dim=0)
+                _apply_modality_keep_mask(
+                    features, quality, keep, selected_modalities
+                )
             output = model(features, quality,
                            return_attention=args.attention_weight > 0)
             k = output["action_logits"].shape[1]
@@ -856,15 +1138,15 @@ def main():
                 action_loss = criterion(output["action_logits"].reshape(-1, num_classes),
                                         labels[:, None].expand(-1, k).reshape(-1))
             aux_loss = sum(criterion(logits, labels)
-                           for logits in output["auxiliary_logits"].values()) / 3.0
+                           for logits in output["auxiliary_logits"].values()) / len(selected_modalities)
             loss = action_loss + args.aux_weight * aux_loss
             if args.attention_weight > 0:
-                target = quality_attention_target(quality, k)
+                target = quality_attention_target(quality, k, selected_modalities)
                 loss = loss + args.attention_weight * attention_supervision_loss(
                     output["attention_maps"], target)
             if args.contrastive_weight > 0:
                 loss = loss + args.contrastive_weight * contrastive_alignment_loss(
-                    output["contrastive_embeddings"])
+                    output["contrastive_embeddings"], modalities=selected_modalities)
             if model.boundary_head is not None:
                 loss = loss + args.boundary_weight * boundary_binary_cross_entropy(
                     output["boundary_logits"], boundary,
@@ -881,7 +1163,7 @@ def main():
         with torch.no_grad():
             for batch in val_loader:
                 features, labels, quality, boundary, token_labels = _move_cached_batch(
-                    batch, device
+                    batch, device, selected_modalities
                 )
                 output = model(features, quality)
                 if use_token_targets:
@@ -905,10 +1187,12 @@ def main():
                         "model_state": model.state_dict(), "epoch": epoch + 1,
                         "best_f1": score, "num_classes": num_classes,
                         "best_accuracy": accuracy, "best_weighted_f1": weighted_f1,
-                        "feature_dims": dims, "stream": stream,
+                        "feature_dims": model_dims, "modalities": list(selected_modalities),
+                        "stream": stream,
                         "feature_set": feature_set,
                         "variant": args.variant,
                         "seed": args.seed,
+                        "modality_dropout_config": modality_dropout_config,
                         "fine_tuned_backbones": bool(args.fine_tune_backbones)}
             if args.fine_tune_backbones:
                 checkpoint["backbone_states"] = {
@@ -920,9 +1204,37 @@ def main():
             stale += 1
             if stale >= args.patience:
                 break
+    modality_dropout_observed = None
+    if args.modality_dropout_mode == "one_modality_per_sample":
+        missing_counts = modality_dropout_counts.cpu().tolist()
+        dropped_sample_count = sum(missing_counts)
+        total_samples = modality_dropout_sample_opportunities
+        modality_dropout_observed = {
+            "sample_presentations": total_samples,
+            "full_modality_presentations": total_samples - dropped_sample_count,
+            "full_modality_fraction": (
+                (total_samples - dropped_sample_count) / total_samples
+                if total_samples else 0.0
+            ),
+            "single_missing_fraction": (
+                dropped_sample_count / total_samples if total_samples else 0.0
+            ),
+            "missing_count_by_modality": dict(zip(
+                selected_modalities, missing_counts
+            )),
+            "missing_fraction_by_modality": {
+                name: (count / total_samples if total_samples else 0.0)
+                for name, count in zip(selected_modalities, missing_counts)
+            },
+            "multiple_missing_fraction": 0.0,
+            "all_missing_fraction": 0.0,
+        }
     (run.path / "summary.json").write_text(json.dumps({
         "best_val_macro_f1": best_f1,
-        "variant": args.variant, "seed": args.seed,
+        "variant": args.variant, "modalities": list(selected_modalities),
+        "modality_dropout_config": modality_dropout_config,
+        "modality_dropout_observed": modality_dropout_observed,
+        "seed": args.seed,
         "best_val_accuracy": best_accuracy,
         "best_val_weighted_f1": best_weighted_f1,
         "fusion_parameters": sum(parameter.numel() for parameter in model.parameters()),
@@ -943,7 +1255,7 @@ def main():
     latency_batch = next(iter(val_loader))
     with torch.no_grad():
         latency_features, _, latency_quality, _, _ = _move_cached_batch(
-            latency_batch, device
+            latency_batch, device, selected_modalities
         )
         for _ in range(5):
             model(latency_features, latency_quality)

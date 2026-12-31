@@ -1,0 +1,27 @@
+                 precision    recall  f1-score   support
+
+       standing     0.0739    1.0000    0.1376        45
+        sitting     0.1299    1.0000    0.2300        76
+          lying     0.7071    1.0000    0.8285       198
+        walking     0.5023    0.9891    0.6663       552
+        running     0.8442    0.9886    0.9107       263
+    standing_up     0.3407    1.0000    0.5082        62
+   sitting_down     0.4444    1.0000    0.6154       156
+        jumping     0.5556    1.0000    0.7143        15
+        turning     0.3669    0.9880    0.5351       166
+        bending     0.1808    1.0000    0.3062        47
+    waving_hand     0.6832    1.0000    0.8118       179
+       clapping     0.7265    1.0000    0.8416       178
+       pointing     0.6000    1.0000    0.7500         6
+       drinking     0.5246    1.0000    0.6882       192
+    using_phone     0.3249    1.0000    0.4905       206
+     picking_up     0.4725    1.0000    0.6418       172
+carrying_object     0.6981    1.0000    0.8222       259
+  checking_time     0.1440    1.0000    0.2517        18
+     pocket_out     0.4097    1.0000    0.5813       143
+        pushing     0.1667    1.0000    0.2857         1
+     background     0.9991    0.5925    0.7439      9667
+
+       accuracy                         0.6865     12601
+      macro avg     0.4712    0.9790    0.5886     12601
+   weighted avg     0.8908    0.6865    0.7279     12601

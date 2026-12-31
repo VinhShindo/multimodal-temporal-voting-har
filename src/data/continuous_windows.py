@@ -16,6 +16,7 @@ from src.inference.sliding_window import generate_windows
 BACKGROUND_LABEL = "background"
 IGNORE_INDEX = -100
 TOKEN_COUNT = 8
+MINIMUM_IMU_VALID_FRACTION = 0.8
 
 
 @dataclass(frozen=True)
@@ -322,7 +323,10 @@ def prepare_untrimmed_windows(
                         int(math.ceil(window.end * item["imu_hz"])),
                         len(mask),
                     ))
-                    if not bool(np.asarray(mask[start_idx:end_idx]).all()):
+                    valid_fraction = float(
+                        np.asarray(mask[start_idx:end_idx], dtype=np.float32).mean()
+                    )
+                    if valid_fraction < MINIMUM_IMU_VALID_FRACTION:
                         counts[f"{item['split']}_invalid_imu_windows"] += 1
                         continue
                 token_labels = label_window_tokens(

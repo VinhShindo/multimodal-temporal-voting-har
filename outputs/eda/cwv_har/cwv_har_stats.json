@@ -1,0 +1,80 @@
+{
+  "subjects": 20,
+  "canonical_sessions": 40,
+  "sessions_by_split": {
+    "val": 4,
+    "train": 36
+  },
+  "subjects_by_split": {
+    "val": [
+      "subject_001",
+      "subject_002"
+    ],
+    "train": [
+      "subject_003",
+      "subject_004",
+      "subject_005",
+      "subject_006",
+      "subject_007",
+      "subject_008",
+      "subject_009",
+      "subject_010",
+      "subject_011",
+      "subject_012",
+      "subject_013",
+      "subject_014",
+      "subject_015",
+      "subject_016",
+      "subject_017",
+      "subject_018",
+      "subject_019",
+      "subject_020"
+    ]
+  },
+  "duration_sec_by_split": {
+    "val": 957.15,
+    "train": 7391.624310776942
+  },
+  "valid_annotations": 800,
+  "invalid_annotations": 6,
+  "valid_annotations_by_class": {
+    "bending": 40,
+    "carrying_object": 40,
+    "checking_time": 40,
+    "clapping": 40,
+    "drinking": 40,
+    "jumping": 40,
+    "lying": 40,
+    "picking_up": 40,
+    "pocket_out": 40,
+    "pointing": 40,
+    "pushing": 40,
+    "running": 40,
+    "sitting": 40,
+    "sitting_down": 40,
+    "standing": 40,
+    "standing_up": 40,
+    "turning": 40,
+    "using_phone": 40,
+    "walking": 40,
+    "waving_hand": 40
+  },
+  "num_action_classes": 20,
+  "rgb_video_frames": 170455,
+  "rgb_frames_with_pose_detection": 165158,
+  "pose_detection_fraction": 0.9689243495350679,
+  "raw_watch_imu_samples": 426793,
+  "aligned_watch_imu_samples": 426496,
+  "imu_sessions": 40,
+  "imu_sample_range": [
+    6969,
+    16263
+  ],
+  "imu_channels": [
+    3
+  ],
+  "imu_sampling_hz": 50,
+  "rgb_resolution": "1920x1080",
+  "skeleton_joints": 17,
+  "skeleton_sample_count": 167024
+}

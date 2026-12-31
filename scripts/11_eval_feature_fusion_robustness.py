@@ -6,6 +6,7 @@ fusion module's robustness; it is not a raw sensor/video degradation study.
 import argparse
 import csv
 import importlib.util
+import json
 import sys
 from argparse import Namespace
 from pathlib import Path
@@ -19,6 +20,7 @@ from torch.utils.data import DataLoader
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 FEATURE_FUSION_TRAINER = ROOT / "scripts" / "09_train_feature_fusion.py"
+from src.fusion.feature_cache import CachedFeatureDataset
 
 
 def load_trainer_module():
@@ -33,11 +35,16 @@ def load_trainer_module():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fusion-run", required=True)
+    parser.add_argument("--manifest-dir", default=None)
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--noise-scale", type=float, default=0.2)
+    parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--num-workers", type=int, default=0)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", default=None)
     args = parser.parse_args()
+    if args.batch_size < 1 or args.num_workers < 0:
+        parser.error("batch size must be positive and num-workers nonnegative")
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
     helper = load_trainer_module()
@@ -48,32 +55,86 @@ def main():
         raise ValueError("Expected a fusion_version=2 checkpoint")
     device = torch.device(args.device)
     protocol = cfg.get("protocol", "x_view")
-    manifest_base = (
-        ROOT / "data" / "processed" / "MMAct" / "manifests" / "protocols"
-        / protocol / "alignment"
+    manifest_dir_value = args.manifest_dir or cfg.get("manifest_dir")
+    if manifest_dir_value:
+        manifest_dir = Path(manifest_dir_value)
+        if not manifest_dir.is_absolute():
+            manifest_dir = ROOT / manifest_dir
+    else:
+        manifest_dir = (
+            ROOT / "data" / "processed" / "MMAct" / "manifests"
+            / "protocols" / protocol / "alignment"
+        )
+    train_manifest = manifest_dir / "train.csv"
+    val_manifest = manifest_dir / "val.csv"
+    if not train_manifest.is_file() or not val_manifest.is_file():
+        raise FileNotFoundError(f"Missing train/val manifests under {manifest_dir}")
+
+    feature_signatures = cfg.get("feature_cache_used_signatures", {})
+    feature_signature = (
+        feature_signatures.get("val")
+        or cfg.get("feature_cache_signature")
     )
-    train_manifest, val_manifest = manifest_base / "train.csv", manifest_base / "val.csv"
-    feature_set = cfg.get("imu_feature_set", "gravity_jerk")
-    stats = helper.compute_stats(str(train_manifest), feature_set=feature_set)
-    stream = cfg.get("skeleton_stream", "rich")
-    dataset = helper.AlignedFeatureDataset(
-        val_manifest, "configs/data/rgb_mmact.yaml",
-        "configs/data/skeleton_mmact.yaml", "configs/data/imu_mmact.yaml",
-        stream, feature_set, stats)
-    loader = DataLoader(dataset, batch_size=8, shuffle=False, num_workers=0)
-    backbone_args = Namespace(
-        rgb_run=cfg["backbone_runs"]["rgb"],
-        skeleton_run=cfg["backbone_runs"]["skeleton"],
-        imu_run=cfg["backbone_runs"]["imu"],
-        skeleton_stream=stream,
-        fine_tune_backbones=False,
+    feature_cache_root = cfg.get("feature_cache_root")
+    cached_features = bool(feature_signature and feature_cache_root)
+    if cached_features:
+        cache_root = Path(feature_cache_root)
+        if not cache_root.is_absolute():
+            cache_root = ROOT / cache_root
+        cache_dir = cache_root / feature_signature / "val"
+        if not (cache_dir / "metadata.json").is_file():
+            raise FileNotFoundError(
+                f"Validation feature cache recorded by this run is missing: "
+                f"{cache_dir}"
+            )
+        clip_ids = json.loads(
+            (cache_dir / "clip_ids.json").read_text(encoding="utf-8")
+        )
+        labels = np.load(cache_dir / "labels.npy", mmap_mode="r")
+        dataset = CachedFeatureDataset(
+            cache_dir, feature_signature, clip_ids, labels
+        )
+        dims = cfg["feature_dims"]
+        backbones = None
+    else:
+        feature_set = cfg.get("imu_feature_set", "gravity_jerk")
+        stats = helper.compute_stats(
+            str(train_manifest), feature_set=feature_set
+        )
+        stream = cfg.get("skeleton_stream", "rich")
+        dataset = helper.AlignedFeatureDataset(
+            val_manifest,
+            cfg.get("rgb_data_cfg", "configs/data/rgb_mmact.yaml"),
+            cfg.get("skeleton_data_cfg", "configs/data/skeleton_mmact.yaml"),
+            cfg.get("imu_data_cfg", "configs/data/imu_mmact.yaml"),
+            stream, feature_set, stats,
+        )
+        backbone_args = Namespace(
+            rgb_run=cfg["backbone_runs"]["rgb"],
+            skeleton_run=cfg["backbone_runs"]["skeleton"],
+            imu_run=cfg["backbone_runs"]["imu"],
+            skeleton_stream=stream,
+            fine_tune_backbones=False,
+        )
+        backbones, dims, _ = helper._load_backbones(
+            backbone_args, device, stats
+        )
+        for name, state in checkpoint.get("backbone_states", {}).items():
+            backbones[name][0].load_state_dict(state)
+
+    loader = DataLoader(
+        dataset, batch_size=args.batch_size, shuffle=False,
+        num_workers=args.num_workers,
+        persistent_workers=args.num_workers > 0,
     )
-    backbones, dims, _ = helper._load_backbones(backbone_args, device, stats)
-    for name, state in checkpoint.get("backbone_states", {}).items():
-        backbones[name][0].load_state_dict(state)
 
     from src.fusion.hierarchical import ReliabilityAwareHierarchicalFusion
-    model_cfg = cfg.get("variant_config", {})
+    model_cfg = dict(cfg.get("variant_config", {}))
+    modalities = tuple(cfg.get(
+        "modalities", model_cfg.get("modalities", ("rgb", "skeleton", "imu"))
+    ))
+    model_cfg.pop("modalities", None)
+    dims = {name: dims[name] for name in modalities}
     model = ReliabilityAwareHierarchicalFusion(
         dims, num_classes=int(checkpoint["num_classes"]),
         d_model=int(cfg.get("d_model", 256)), tokens=int(cfg.get("tokens", 8)),
@@ -81,21 +142,35 @@ def main():
         quality_dim=int(cfg.get("quality_dim", 2)),
         dropout=float(cfg.get("dropout", 0.1)),
         boundary_head=bool(cfg.get("boundary_head", False)),
-        **model_cfg).to(device)
+        modalities=modalities, **model_cfg).to(device)
     model.load_state_dict(checkpoint["model_state"])
     model.eval()
-    for backbone, _ in backbones.values():
-        backbone.eval()
+    if backbones is not None:
+        for backbone, _ in backbones.values():
+            backbone.eval()
 
-    conditions = ["normal", "rgb_degradation", "skeleton_noise", "imu_noise",
-                  "rgb_missing", "skeleton_missing", "imu_missing"]
+    conditions = [
+        condition for condition in [
+            "normal", "rgb_degradation", "skeleton_noise", "imu_noise",
+            "rgb_missing", "skeleton_missing", "imu_missing",
+        ]
+        if condition == "normal" or condition.removesuffix(
+            "_degradation"
+        ).removesuffix("_noise").removesuffix("_missing") in modalities
+    ]
     records = []
     for condition in conditions:
         targets, predictions = [], []
         with torch.no_grad():
             for batch in loader:
-                features, labels, quality, _, _ = helper.extract_feature_batch(
-                    batch, backbones, device)
+                if cached_features:
+                    features, labels, quality, _, _ = (
+                        helper._move_cached_batch(batch, device, modalities)
+                    )
+                else:
+                    features, labels, quality, _, _ = (
+                        helper.extract_feature_batch(batch, backbones, device)
+                    )
                 if condition.endswith("_missing"):
                     modality = condition.removesuffix("_missing")
                     features[modality] = torch.zeros_like(features[modality])

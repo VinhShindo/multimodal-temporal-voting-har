@@ -1,0 +1,6 @@
+{
+  "n_val": 109928,
+  "train_prior_background": 0.5881990342796479,
+  "val_prior_background": 0.5501055236154574,
+  "same_windows_and_labels": true
+}

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import math
 from pathlib import Path
 
@@ -498,6 +499,7 @@ class ContinuousPredictor:
 
             feature_set = str(config.get("feature_set", "raw"))
             in_channels = int(model_cfg.get("in_channels", 3))
+            raw_channels = len(self.imu_config["sensor"]["channels"])
             arch = str(model_cfg.get("arch", model_cfg.get("name", "")))
             model = build_imu_model(
                 arch=arch,
@@ -542,6 +544,7 @@ class ContinuousPredictor:
                 "run_dir": run_dir,
                 "feature_set": feature_set,
                 "in_channels": in_channels,
+                "raw_channels": raw_channels,
                 "sampling_rate": sensor_hz,
                 "window_size": window_size,
                 "mu": stats["mu"],
@@ -608,10 +611,10 @@ class ContinuousPredictor:
             return None
         models = getattr(self, "models", {})
         entry = models.get("imu", {})
-        in_channels = int(entry.get("in_channels", 3))
-        if imu_window.ndim != 2 or imu_window.shape[1] != in_channels:
+        raw_channels = int(entry.get("raw_channels", 3))
+        if imu_window.ndim != 2 or imu_window.shape[1] != raw_channels:
             raise ValueError(
-                f"Expected IMU window shape (T, {in_channels}), "
+                f"Expected IMU window shape (T, {raw_channels}), "
                 f"got {imu_window.shape}"
             )
         if len(imu_window) < 5 or not np.isfinite(imu_window).all():
@@ -719,12 +722,12 @@ class ContinuousPredictor:
         features_by_index = []
         batch_features = []
         target = entry["window_size"]
-        in_channels = int(entry.get("in_channels", 3))
+        raw_channels = int(entry.get("raw_channels", 3))
         for index, window in enumerate(windows):
             if (
                 window is None
                 or window.ndim != 2
-                or window.shape[1] != in_channels
+                or window.shape[1] != raw_channels
                 or len(window) < 5
                 or not np.isfinite(window).all()
             ):
@@ -882,9 +885,10 @@ class ContinuousPredictor:
         features = {
             name: torch.as_tensor(
                 np.stack([
-                    values[index] if values[index] is not None else np.zeros(
-                        (self.fusion_model.tokens, feature_dimensions[name]),
-                        dtype=np.float32,
+                    self._normalize_temporal_feature(
+                        values[index],
+                        self.fusion_model.tokens,
+                        feature_dimensions[name],
                     )
                     for index in valid_indices
                 ]),
@@ -952,6 +956,41 @@ class ContinuousPredictor:
                 "modality_weights": modality_weights[row_index],
             }
         return results
+
+    @staticmethod
+    def _normalize_temporal_feature(
+        value: np.ndarray | None,
+        token_count: int,
+        feature_dim: int,
+    ) -> np.ndarray:
+        if value is None:
+            return np.zeros((token_count, feature_dim), dtype=np.float32)
+
+        array = np.asarray(value)
+        if array.ndim != 2:
+            raise ValueError(
+                f"Temporal feature must be a 2-D array, got shape {array.shape}"
+            )
+        if array.shape[1] != feature_dim:
+            raise ValueError(
+                f"Temporal feature dimension mismatch: got {array.shape[1]}, "
+                f"expected {feature_dim}"
+            )
+        if not np.isfinite(array).all():
+            raise ValueError("Temporal feature contains non-finite values")
+        if len(array) == token_count:
+            return array.astype(np.float32, copy=False)
+        if len(array) < 1:
+            raise ValueError("Temporal feature has no temporal entries")
+
+        indices = np.linspace(0, len(array) - 1, token_count)
+        lower = np.floor(indices).astype(np.int64)
+        upper = np.ceil(indices).astype(np.int64)
+        fraction = (indices - lower).astype(np.float32)[..., None]
+        normalized = (
+            array[lower] * (1.0 - fraction) + array[upper] * fraction
+        )
+        return normalized.astype(np.float32, copy=False)
 
     @staticmethod
     def _temporal_feature_batch(

@@ -1,0 +1,28 @@
+# Final CWV-HAR continuous fusion architecture selected by the 27-variant benchmark.
+protocol: x_session_untrimmed
+manifest_dir: data/CWV-HAR/continuous_manifests/x_session_untrimmed
+
+rgb_run: outputs/runs/rgb/20261226_152858_cwv_continuous_seed42_cached_resume_from_e3
+skeleton_run: outputs/runs/skeleton/20261225_221512_cwv_continuous_seed42
+imu_run: outputs/runs/imu/20261225_215109_cwv_continuous_seed42
+
+rgb_data_cfg: configs/cwv_har/data_rgb.yaml
+skeleton_data_cfg: configs/cwv_har/data_skeleton.yaml
+imu_data_cfg: configs/cwv_har/data_imu.yaml
+classes_cfg: configs/cwv_har/classes_continuous.yaml
+feature_set: gravity_jerk
+
+variant: D2
+seed: 42
+epochs: 40
+batch_size: 64
+num_workers: 8
+patience: 8
+ftmt_warmup_epochs: 5
+boundary_weight: 1.0
+
+feature_cache_root: outputs/cache/cwv_har/fusion_seed42
+feature_cache_signature: f613b597ee14d0dba80f00b4414a63155130e3e3665be701e4ce296919962b5f
+output_root: outputs/runs
+tag: cwv_continuous_d2_seed42_bs64_final
+device: cuda

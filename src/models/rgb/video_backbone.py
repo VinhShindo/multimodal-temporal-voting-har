@@ -48,6 +48,13 @@ class VideoClassifier(nn.Module):
     def forward(self, x):
         return self.model(x)
 
+    def extract_features(self, x):
+        if not hasattr(self.model, "extract_features"):
+            raise TypeError(
+                f"RGB architecture {self.arch!r} does not expose temporal features"
+            )
+        return self.model.extract_features(x)
+
 
 def build_backbone(arch: str, num_classes: int,
                    pretrained: bool = True, dropout: float = 0.3):
@@ -72,4 +79,4 @@ if __name__ == "__main__":
             n = sum(p.numel() for p in m.parameters()) / 1e6
             print(f"  {arch:15s}  params={n:6.2f}M  out={tuple(y.shape)}")
         except Exception as e:
-            print(f"  {arch:15s}  ERROR: {e}")
+            print(f"  {arch:15s}  ERROR: {e}")
