@@ -9,8 +9,9 @@
 - [Tiền xử lý dữ liệu](#4-tien-xu-li-du-lieu)
 - [Kiến trúc đề xuất CTMF-Net](#5-kien-truc-de-xuat-ctmf-net)
 - [Công thức tính toán từng bước](#6-cong-thuc-tinh-toan-tung-buoc)
-- [Kết quả thực nghiệm](#7-ket-qua-thuc-nghiem)
-- [Tái lập thí nghiệm](#8-tai-lap-thi-nghiem)
+- [Ví dụ video demo](#7-vi-du-video-demo)
+- [Kết quả thực nghiệm](#8-ket-qua-thuc-nghiem)
+- [Tái lập thí nghiệm](#9-tai-lap-thi-nghiem)
 - [Giấy phép](#giay-phep)
 
 ---
@@ -19,12 +20,12 @@
 
 Repository này là pipeline nghiên cứu, không phải package cài bằng `pip`. Dữ liệu gốc không được lưu trong Git; cần chuẩn bị dataset riêng theo cấu trúc ở [`data/raw/README.md`](data/raw/README.md) và hướng dẫn ở [mục 3](#3-du-lieu-va-phan-tich-kham-pha). Thư mục `data/raw`, `data/processed`, `data/CWV-HAR` và `data/UTD-MHAD` được Git ignore.
 
-1. Tạo môi trường theo [mục 8.1](#81-cai-dat-moi-truong).
-2. Đặt dữ liệu vào đúng thư mục, rồi tạo manifest MMAct theo [mục 8.2](#82-taommact-manifest).
-3. Chạy EDA theo [mục 8.3](#83-chay-mmact-eda).
-4. Chạy pipeline UTD-MHAD end-to-end theo [mục 8.5–8.7](#85-chuan-bi-utd-mhad).
+1. Tạo môi trường theo [mục 9.1](#91-cai-dat-moi-truong).
+2. Đặt dữ liệu vào đúng thư mục, rồi tạo manifest MMAct theo [mục 9.2](#92-taommact-manifest).
+3. Chạy EDA theo [mục 9.3](#93-chay-mmact-eda).
+4. Chạy pipeline UTD-MHAD end-to-end theo [mục 9.5–9.7](#95-chuan-bi-utd-mhad).
 
-Các lệnh và cấu hình chính nằm trong `scripts/`, `configs/`; mô tả mô hình và kết quả ở [mục 5–7](#5-kien-truc-de-xuat-ctmf-net). Manuscript nghiên cứu có tại [`docs/MMAct_Continuous_Multimodal_HAR_Paper.md`](docs/MMAct_Continuous_Multimodal_HAR_Paper.md).
+Các lệnh và cấu hình chính nằm trong `scripts/`, `configs/`; mô tả mô hình và kết quả ở [mục 5–8](#5-kien-truc-de-xuat-ctmf-net). Manuscript nghiên cứu có tại [`docs/MMAct_Continuous_Multimodal_HAR_Paper.md`](docs/MMAct_Continuous_Multimodal_HAR_Paper.md).
 
 ### Cấu trúc repository
 
@@ -593,29 +594,31 @@ Cấu hình chính R0 không thêm residual mean branch.
 Logit action:
 
 $$
-z^{act}_{j,k}\in\mathbb R^C
+z^{act}_{j,k}\in\mathbb{R}^{C},
 $$
 
 Xác suất:
 
 $$
-p_{j,k}(c)=
-\frac{\exp(z^{act}_{j,k,c})}
-{\sum_{q=1}^{C}\exp(z^{act}_{j,k,q})}.
+p_{j,k}(c)
+=
+\frac{\exp\left(z^{act}_{j,k,c}\right)}
+{\sum_{q=1}^{C}\exp\left(z^{act}_{j,k,q}\right)},
+\qquad c\in\{1,\ldots,C\}.
 $$
 
 Cross-entropy:
 
 $$
-\mathcal L_{act}
+\mathcal{L}_{act}
 =
 \operatorname{mean}_{j,k}
-\left[
--\log p_{j,k}(y_{jk})
-\right],
+\left(
+-\log p_{j,k}\left(y_{jk}\right)
+\right),
 $$
 
-với token label $y_{jk}$.
+Trong đó $y_{jk}\in\{1,\ldots,C\}\cup\{-100\}$ là token label; token có $y_{jk}=-100$ không tham gia loss.
 
 ### 6.2 Quy tắc action target cho continuous window
 
@@ -644,16 +647,16 @@ Với onset/offset:
 $$
 b_{jk1}=
 \begin{cases}
-1,&\text{nếu action start nằm trong }I_{jk}\\
-0,&\text{ngược lại}
+1, & \text{nếu action start nằm trong } I_{jk};\\
+0, & \text{ngược lại}.
 \end{cases}
 $$
 
 $$
 b_{jk2}=
 \begin{cases}
-1,&\text{nếu action end nằm trong }I_{jk}\\
-0,&\text{ngược lại}
+1, & \text{nếu action end nằm trong } I_{jk};\\
+0, & \text{ngược lại}.
 \end{cases}
 $$
 
@@ -662,17 +665,22 @@ Ignored interval không tạo boundary target.
 Boundary logits:
 
 $$
-\hat b_{jkq}=\mathrm{sigmoid}(z^{bnd}_{jkq})
+\hat b_{jkq}
+=
+\sigma\left(z^{bnd}_{jkq}\right)
+=
+\frac{1}{1+\exp\left(-z^{bnd}_{jkq}\right)},
+\qquad q\in\{1,2\}.
 $$
 
 $$
-\mathcal L_{bnd}
+\mathcal{L}_{bnd}
 =
-\operatorname{mean}_{j,k,q:\ y_{jk}\ne-100}
-\left[
+\operatorname{mean}_{j,k,q:\,y_{jk}\ne-100}
+\left(
 -b_{jkq}\log\hat b_{jkq}
 -(1-b_{jkq})\log(1-\hat b_{jkq})
-\right].
+\right).
 $$
 
 Boundary loss không re-weight class.
@@ -682,13 +690,13 @@ Boundary loss không re-weight class.
 Ba auxiliary head nhận projected RGB, skeleton, IMU:
 
 $$
-\mathcal L_{aux}
+\mathcal{L}_{aux}
 =
-\frac13
-\sum_{m\in\{rgb,skel,imu\}}
-\mathcal L_{\mathrm{CE}}
+\frac{1}{3}
+\sum_{m\in\{\mathrm{rgb},\mathrm{skel},\mathrm{imu}\}}
+\mathcal{L}_{\mathrm{CE}}
 \left(
-\hat z^m,y
+\hat z^m,\ y
 \right).
 $$
 
@@ -697,10 +705,11 @@ Clip label được dùng cho auxiliary head; trong continuous training, class t
 ### 6.5 Objective tổng
 
 $$
-\mathcal L=
-\mathcal L_{act}
-+0.2\mathcal L_{aux}
-+\beta\mathcal L_{bnd}.
+\mathcal{L}
+=
+\mathcal{L}_{act}
++0.2\mathcal{L}_{aux}
++\beta\mathcal{L}_{bnd}.
 $$
 
 - Continuous: $\beta=1$.
@@ -735,11 +744,15 @@ $$
 P_n(c)
 =
 \frac{
-\sum_{j,k}\Delta_{jkn}p_{jk}(c)
+\sum_{j,k}\Delta_{jkn}\,p_{jk}(c)
 }{
 \sum_{j,k}\Delta_{jkn}
-}.
+},
+\qquad
+\sum_{c=1}^{C}P_n(c)=1.
 $$
+
+Trong đó $P_n(c)$ là xác suất action $c$ tại frame $n$, $\Delta_{jkn}$ là thời lượng overlap giữa token interval $I_{jk}$ và frame $n$, và mẫu không có overlap được bỏ qua.
 
 Frame probability được temporally smooth bằng kernel 5 và averaging coefficient 0.8.
 
@@ -756,11 +769,25 @@ Sau smoothing:
 7. loại segment ngắn hơn 0.3 giây;
 8. áp dụng gap masking và linking.
 
-## 7. Kết quả thực nghiệm
+## 7. Ví dụ video demo
+
+Video dưới đây minh họa hành động **walking (đi bộ)**:
+
+<p align="center">
+  <img src="realtime_web/static/demo/cwv-sub18-walk-018.gif" alt="Demo walking" width="720">
+</p>
+
+[Mở hoặc tải video gốc WebM](realtime_web/static/demo/cwv-sub18-walk-018.webm)
+
+Demo này dùng recording CWV-HAR subject 018 thuộc train split để minh họa output; video không đại diện cho kết quả validation hoặc test độc lập.
+
+---
+
+## 8. Kết quả thực nghiệm
 
 Phần này trình bày lần lượt các kết quả trong paper: chọn encoder trên MMAct clipped, kết quả unimodal MMAct untrimmed, ablation fusion, đóng góp/robustness modality, đánh giá Cam4 và khả năng chạy lại kiến trúc trên CWV-HAR/UTD-MHAD.
 
-### 7.1 Chọn encoder đơn modality trên MMAct clipped (RQ1)
+### 8.1 Chọn encoder đơn modality trên MMAct clipped (RQ1)
 
 18 cấu hình classifier được so sánh trên sáu validation protocol, seed 42. Bảng ghi Macro-F1 theo thang 0–1; thứ hạng chọn encoder dùng mean không trọng số trên sáu protocol.
 
@@ -795,7 +822,7 @@ Sau screening, ba encoder được train lại trên MMAct untrimmed với seed 
 | Skeleton (CTR-GCN Head) | 82.69 ± 0.42 | 78.35 ± 0.20 | 82.65 ± 0.33 |
 | IMU (TCN) | 61.20 ± 3.66 | 62.06 ± 2.62 | 62.46 ± 4.08 |
 
-### 7.2 Ablation fusion trên MMAct (RQ2)
+### 8.2 Ablation fusion trên MMAct (RQ2)
 
 Các ablation chạy trên validation windows MMAct, seed 42. Kết quả là token-level.
 
@@ -820,7 +847,7 @@ Các ablation chạy trên validation windows MMAct, seed 42. Kết quả là to
 
 Bật đồng thời temporal và modality interaction đạt Macro-F1 73.59%, cao hơn 2.29 điểm phần trăm so với tắt cả hai nhánh. Causal convolution kernel 3 đạt Macro-F1 cao nhất trong các temporal operator (74.04%); cross-attention đạt Macro-F1 cao nhất trong các modality operator (73.62%). Fixed equal-weight fusion đạt Macro-F1 74.73% và Weighted-F1 81.42%. Cấu hình được chọn là 2 FTMT layers, causal convolution, cross-attention loại query modality khỏi keys/values, fixed weight (1/3) cho mỗi modality và không có residual mean branch.
 
-### 7.3 Đóng góp modality và robustness (RQ3)
+### 8.3 Đóng góp modality và robustness (RQ3)
 
 Thí nghiệm modality combination là window-level, dùng Base: self-attention cho temporal và modality, sum fusion. Base-MD có cùng topology và được train với modality dropout, chọn ngẫu nhiên một modality để zero trong 20% mẫu. Noise scale 0.2 hoặc xóa modality được áp dụng lên encoded features khi đánh giá.
 
@@ -847,7 +874,7 @@ Skeleton là modality đơn mạnh nhất theo Macro-F1 (78.42%). Fusion ba moda
 
 Feature noise ảnh hưởng nhỏ, trong khi missing modality làm Base giảm mạnh, đặc biệt khi thiếu skeleton. Base-MD cải thiện ở mọi điều kiện, nhưng Macro-F1 khi thiếu skeleton/IMU vẫn thấp hơn mức clean 76.87%. Với hai-modality model không có dropout: RGB+Skeleton đạt Macro-F1 5.57% khi thiếu RGB và 1.97% khi thiếu skeleton; RGB+IMU đạt 18.21% khi thiếu RGB và 1.97% khi thiếu IMU. Chưa có robustness result cho Skeleton+IMU.
 
-### 7.4 Đánh giá Cam4 view-holdout trên MMAct
+### 8.4 Đánh giá Cam4 view-holdout trên MMAct
 
 Validation-selected R0 RGB–skeleton–IMU được đánh giá trên 10 recording Cam4: 7,335 cửa sổ 5 giây, stride 0.5 giây; 128,404 frame, khoảng 71.4 phút; 4 subject, 3 scene và 35 action classes. Các recording ghi theo subject/scene/session. Mean là trung bình không trọng số qua 10 recording.
 
@@ -869,7 +896,7 @@ Frame Accuracy là 82.55%, Segment F1@0.5 là 59.81%, mean IoU là 0.794 và Bou
 
 Đây là đánh giá cross-camera sơ bộ, **không** phải test subject/session-independent: một số recording có subject, scene và session trùng với dữ liệu train từ Camera 1–3. Không diễn giải kết quả này là khả năng generalize sang subject hoặc session chưa thấy.
 
-### 7.5 Đánh giá cross-dataset: CWV-HAR và UTD-MHAD (RQ4)
+### 8.5 Đánh giá cross-dataset: CWV-HAR và UTD-MHAD (RQ4)
 
 Cấu hình causal-convolution/cross-attention/fixed-weight, không modality dropout, được chạy lại trên bốn CWV-HAR validation sessions:
 
@@ -893,9 +920,9 @@ Trên 430 clip validation UTD-MHAD, cùng topology fusion đạt:
 
 UTD-MHAD dùng split cross-subject và được train theo dataset này; đây là đánh giá khả năng chuyển kiến trúc sau khi train lại, không phải zero-shot transfer. Kết quả là clip-level, không đánh giá continuous localization/boundary.
 
-## 8. Tái lập thí nghiệm
+## 9. Tái lập thí nghiệm
 
-### 8.1 Cài đặt môi trường
+### 9.1 Cài đặt môi trường
 
 ```bash
 python3 -m venv .venv
@@ -917,7 +944,7 @@ Môi trường chạy chuẩn trong repository:
 - CUDA: 12.8
 - AMP: bật
 
-### 8.2 Tạo/MMAct manifest
+### 9.2 Tạo/MMAct manifest
 
 ```bash
 python scripts/01_generate_protocol_manifests.py \
@@ -932,7 +959,7 @@ data/processed/MMAct/manifests/protocols/<protocol>/skeleton/
 data/processed/MMAct/manifests/protocols/<protocol>/imu/
 ```
 
-### 8.3 Chạy MMAct EDA
+### 9.3 Chạy MMAct EDA
 
 ```bash
 python scripts/03_run_eda.py \
@@ -943,14 +970,14 @@ python scripts/03_run_eda.py \
   --output-root outputs/eda
 ```
 
-### 8.4 Chuẩn bị CWV-HAR
+### 9.4 Chuẩn bị CWV-HAR
 
 ```bash
 python scripts/21_prepare_cwv_har.py
 python scripts/22_prepare_cwv_continuous.py
 ```
 
-### 8.5 Chuẩn bị UTD-MHAD
+### 9.5 Chuẩn bị UTD-MHAD
 
 ```bash
 python scripts/23_prepare_utd_mhad.py \
@@ -959,7 +986,7 @@ python scripts/23_prepare_utd_mhad.py \
   --rgb-size 224
 ```
 
-### 8.6 Train UTD modalities
+### 9.6 Train UTD modalities
 
 ```bash
 python scripts/06_train_rgb.py \
@@ -990,7 +1017,7 @@ cp data/UTD-MHAD/derived/manifests/x_subject/rgb/train.csv "$ALIGN/train.csv"
 cp data/UTD-MHAD/derived/manifests/x_subject/rgb/val.csv "$ALIGN/val.csv"
 ```
 
-### 8.7 Chạy UTD fusion full
+### 9.7 Chạy UTD fusion full
 
 ```bash
 python scripts/09_train_feature_fusion.py \
@@ -1023,7 +1050,7 @@ Trong variant R0, truyền:
 
 Run fusion được ghi dưới `outputs/runs/` (mặc định `outputs/runs`); checkpoint tốt nhất là `best.pt`, kèm `config.yaml`, log và metric của run. Feature cache được lưu riêng dưới `outputs/cache/`. Có thể đổi hai thư mục này bằng `--output-root` và `--feature-cache-root`. Các file trọng số (`*.pt`, `*.pth`, `*.ckpt`) bị Git ignore; cần lưu/chia sẻ riêng nếu muốn tái sử dụng checkpoint trên máy khác.
 
-### 8.8 Lưu ý khi chạy lại
+### 9.8 Lưu ý khi chạy lại
 
 - Các lệnh phụ thuộc dữ liệu đã đặt đúng đường dẫn và manifest/checkpoint của bước trước; script không tự tải dataset.
 - Đường dẫn `outputs/runs/...` trong ví dụ là run đã có trong workspace này. Khi chạy trên máy khác, thay bằng thư mục run được tạo ở bước train modality tương ứng.
